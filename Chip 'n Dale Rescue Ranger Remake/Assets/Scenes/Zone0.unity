@@ -660,7 +660,7 @@ GameObject:
   m_Component:
   - component: {fileID: 948578974}
   - component: {fileID: 948578973}
-  - component: {fileID: 948578972}
+  - component: {fileID: 948578975}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -668,27 +668,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &948578972
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 948578971}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe7b1818d99cdb84eb8218bff674f80f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerController
-  moveSpeed: 6
-  crouchMoveSpeed: 2.5
-  gravity: -30
-  jumpHeight: 2
-  fallMultiplier: 2
-  lowJumpMultiplier: 2
-  standingHeight: 2
-  crouchHeight: 1
-  crouchTransitionSpeed: 10
 --- !u!143 &948578973
 CharacterController:
   m_ObjectHideFlags: 0
@@ -730,6 +709,29 @@ Transform:
   - {fileID: 638194419}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &948578975
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 948578971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe7b1818d99cdb84eb8218bff674f80f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerController
+  walkSpeed: 6
+  rotationSpeed: 12
+  gravity: -20
+  jumpHeight: 2
+  airControlMultiplier: 0.6
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 128
+  groundCheckDistance: 0.25
+  cameraTransform: {fileID: 330585546}
+  animator: {fileID: 0}
 --- !u!1 &1795098375
 GameObject:
   m_ObjectHideFlags: 0
