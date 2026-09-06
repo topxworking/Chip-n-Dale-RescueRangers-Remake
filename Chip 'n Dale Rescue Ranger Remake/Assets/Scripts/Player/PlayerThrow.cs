@@ -10,7 +10,7 @@ namespace RescueRangers.Player
         [Header("Pickup Settings")]
         [SerializeField] private float pickupRadius = 1.2f;
         [SerializeField] private LayerMask throwableMask;
-        [SerializeField] private Transform holdPoint;
+        [SerializeField] private Transform holdPoint; // จุดถือกล่องเหนือหัว (แค่ตอนถืออยู่)
 
         [Header("Throw Settings")]
         [SerializeField] private Transform throwPoint;
@@ -35,12 +35,6 @@ namespace RescueRangers.Player
             _player = GetComponent<PlayerController>();
             _originalLayer = gameObject.layer;
             _hiddenLayer = LayerMask.NameToLayer(hiddenLayerName);
-
-            if (_hiddenLayer == -1)
-            {
-                Debug.LogWarning($"[{nameof(PlayerThrow)}] ไม่พบ Layer ชื่อ '{hiddenLayerName}' " +
-                    "กรุณาสร้าง Layer นี้ก่อน ไม่งั้นตอนมุดในกล่องศัตรูจะยังตรวจจับผู้เล่นเจออยู่ดี", this);
-            }
         }
 
         private void OnEnable()
@@ -63,6 +57,13 @@ namespace RescueRangers.Player
         {
             if (_isHolding)
             {
+                if (_heldBox == null)
+                {
+                    if (_isHidingUnderBox) ExitBoxHide();
+                    _isHolding = false;
+                    return;
+                }
+
                 bool wantsHide = _player.IsCrouching;
                 if (wantsHide && !_isHidingUnderBox) EnterBoxHide();
                 else if (!wantsHide && _isHidingUnderBox) ExitBoxHide();
@@ -80,6 +81,8 @@ namespace RescueRangers.Player
             if (boxHidePoint != null && _heldBox != null)
                 _heldBox.SetHolder(boxHidePoint);
 
+            _heldBox?.SetDamageWhileHeld(true);
+
             gameObject.layer = _hiddenLayer != -1 ? _hiddenLayer : _originalLayer;
             SetRenderersVisible(false);
         }
@@ -90,6 +93,8 @@ namespace RescueRangers.Player
 
             if (holdPoint != null && _heldBox != null)
                 _heldBox.SetHolder(holdPoint);
+
+            _heldBox?.SetDamageWhileHeld(false);
 
             gameObject.layer = _originalLayer;
             SetRenderersVisible(true);
@@ -123,7 +128,7 @@ namespace RescueRangers.Player
             if (nearest != null)
             {
                 _heldBox = nearest;
-                _heldBox.PickUp(holdPoint);
+                _heldBox.PickUp(holdPoint, gameObject);
                 _isHolding = true;
             }
         }

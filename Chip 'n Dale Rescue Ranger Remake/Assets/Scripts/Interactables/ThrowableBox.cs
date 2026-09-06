@@ -17,7 +17,9 @@ namespace RescueRangers.Interactables
         private Collider _col;
         private Transform _holder;
         private GameObject _thrownBy;
+        private GameObject _currentHolderOwner;
         private Quaternion _originalRotation;
+        private bool _damageWhileHeld;
 
         public bool IsHeld { get; private set; }
 
@@ -39,15 +41,19 @@ namespace RescueRangers.Interactables
             }
         }
 
-        public void PickUp(Transform holdPoint)
+        public void PickUp(Transform holdPoint, GameObject owner = null)
         {
             IsHeld = true;
             _holder = holdPoint;
+            _currentHolderOwner = owner;
             _rb.isKinematic = true;
             _rb.useGravity = true;
             _rb.rotation = _originalRotation;
             _col.isTrigger = true;
+            _damageWhileHeld = false;
         }
+
+        public void SetDamageWhileHeld(bool enabled) => _damageWhileHeld = enabled;
 
         public void SetHolder(Transform newHolder)
         {
@@ -79,12 +85,14 @@ namespace RescueRangers.Interactables
 
         private void OnTriggerEnter(Collider other)
         {
-            if (IsHeld) return;
+            if (IsHeld && !_damageWhileHeld) return;
             HandleImpact(other.gameObject, float.MaxValue);
         }
 
         private void HandleImpact(GameObject hitObject, float impactSpeed)
         {
+            if (hitObject == _currentHolderOwner) return;
+
             if (hitObject.TryGetComponent(out IDamageable damageable))
             {
                 damageable.TakeDamage(damage);
@@ -93,7 +101,7 @@ namespace RescueRangers.Interactables
             }
 
             if (hitObject == _thrownBy) return;
-            
+
             if (impactSpeed >= breakOnImpactSpeed)
                 BreakBox();
         }
