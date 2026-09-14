@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -36,6 +38,13 @@ namespace RescueRangers.Player
         [SerializeField] private float crouchHeightRatio = 0.5f;
         [SerializeField] private float crouchInputThreshold = 0.5f;
 
+        [Header("Drop Through Platforms")]
+        [SerializeField] private bool canDropThrough = true;
+        [SerializeField] private LayerMask oneWayPlatformMask;
+        [SerializeField] private float dropThroughDuration = 0.4f;
+        [SerializeField] private float dropThroughRadius = 0.6f;
+        [SerializeField] private bool canPassThroughFromBelow = true;
+
         [Header("References")]
         [SerializeField] private Transform modelRoot;
         [SerializeField] private Animator animator;
@@ -58,6 +67,10 @@ namespace RescueRangers.Player
         private bool _isCrouching;
         private float _standingHeight;
         private Vector3 _standingCenter;
+
+        private readonly HashSet<Collider> _ignoredFromBelow = new HashSet<Collider>();
+        private readonly List<Collider> _toRestore = new List<Collider>();
+        private readonly HashSet<Collider> _dropThroughActive = new HashSet<Collider>();
 
         public bool CanMove { get; set; } = true;
         public Vector3 FacingDirection => _facingRight ? Vector3.right : Vector3.left;
@@ -94,12 +107,90 @@ namespace RescueRangers.Player
 
         private void OnMove(InputAction.CallbackContext ctx) => _moveInput = ctx.ReadValue<Vector2>();
 
-        private void OnJump(InputAction.CallbackContext ctx) => _jumpBufferTimer = jumpBufferTime;
+        private void OnJump(InputAction.CallbackContext ctx)
+        {
+            if (_isCrouching && canDropThrough)
+                TryDropThroughPlatform();
+            else
+            _jumpBufferTimer = jumpBufferTime;
+        }
+
+        private void TryDropThroughPlatform()
+        {
+            Vector3 checkOrigin = transform.position + Vector3.down * (_controller.height * 0.5f);
+            Collider[] hits = Physics.OverlapSphere(checkOrigin, dropThroughRadius, oneWayPlatformMask, QueryTriggerInteraction.Ignore);
+
+            if (hits.Length == 0) return;
+
+            foreach (var platformCollider in hits)
+                StartCoroutine(TemporarilyIgnoreCollision(platformCollider));
+        }
+
+        private IEnumerator TemporarilyIgnoreCollision(Collider platformCollider)
+        {
+            _dropThroughActive.Add(platformCollider);
+            platformCollider.enabled = false;
+            yield return new WaitForSeconds(dropThroughDuration);
+
+            if (platformCollider != null)
+                platformCollider.enabled = true;
+            _dropThroughActive.Remove(platformCollider);
+        }
+
+        private void HandlePassThroughFromBelow()
+        {
+            if (!canPassThroughFromBelow) return;
+
+            Vector3 center = transform.position + _controller.center;
+            float halfHeight = Mathf.Max(0f, _controller.height * 0.5f - _controller.radius);
+            Vector3 top = center + Vector3.up * halfHeight;
+            Vector3 bottom = center - Vector3.up * halfHeight;
+
+            float checkRadius = _controller.radius + 0.15f;
+
+            Collider[] hits = Physics.OverlapCapsule(bottom, top, checkRadius, oneWayPlatformMask, QueryTriggerInteraction.Ignore);
+            var stillOverlapping = new HashSet<Collider>();
+
+            float playerBottom = _controller.bounds.min.y;
+
+            foreach (var col in hits)
+            {
+                if (col == null) continue;
+                if (_dropThroughActive.Contains(col)) continue;
+
+                stillOverlapping.Add(col);
+
+                float platformTop = col.bounds.max.y;
+
+                bool shouldIgnore = (playerBottom < platformTop - 0.15f) || (_velocity.y > 0f);
+
+                if (shouldIgnore)
+                {
+                    if (_ignoredFromBelow.Add(col))
+                        Physics.IgnoreCollision(_controller, col, true);
+                }
+                else if (_ignoredFromBelow.Remove(col))
+                {
+                    Physics.IgnoreCollision(_controller, col, false);
+                }
+            }
+
+            _toRestore.Clear();
+            foreach (var col in _ignoredFromBelow)
+                if (col == null || !stillOverlapping.Contains(col)) _toRestore.Add(col);
+
+            foreach (var col in _toRestore)
+            {
+                if (col != null) Physics.IgnoreCollision(_controller, col, false);
+                _ignoredFromBelow.Remove(col);
+            }
+        }
 
         private void Update()
         {
             GroundCheck();
             HandleCrouch();
+            HandlePassThroughFromBelow();
             HandleFacing();
             HandleSideScrollMovement();
             HandleGravityAndJump();
@@ -140,8 +231,6 @@ namespace RescueRangers.Player
             LayerMask effectiveMask = groundMask.value == 0 ? ~0 : groundMask;
             if (groundMask.value == 0 && !_groundMaskWarningShown)
             {
-                Debug.LogWarning($"[{nameof(PlayerController)}] ยังไม่ได้ตั้งค่า Ground Mask ใน Inspector " +
-                                  "— ระบบจะตรวจจับพื้นจากทุก Layer ชั่วคราว แนะนำให้ตั้งค่า Layer พื้นให้ถูกต้อง", this);
                 _groundMaskWarningShown = true;
             }
 

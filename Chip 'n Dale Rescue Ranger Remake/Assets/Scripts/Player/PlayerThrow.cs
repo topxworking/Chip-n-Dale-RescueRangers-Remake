@@ -10,7 +10,7 @@ namespace RescueRangers.Player
         [Header("Pickup Settings")]
         [SerializeField] private float pickupRadius = 1.2f;
         [SerializeField] private LayerMask throwableMask;
-        [SerializeField] private Transform holdPoint; // จุดถือกล่องเหนือหัว (แค่ตอนถืออยู่)
+        [SerializeField] private Transform holdPoint;
 
         [Header("Throw Settings")]
         [SerializeField] private Transform throwPoint;
@@ -112,15 +112,22 @@ namespace RescueRangers.Player
             ThrowableBox nearest = null;
             float nearestDist = float.MaxValue;
 
+            Vector3 facingDir = _player.FacingDirection.normalized;
+
             foreach (var hit in hits)
             {
                 if (hit.TryGetComponent(out ThrowableBox box) && !box.IsHeld)
                 {
-                    float d = Vector3.Distance(transform.position, hit.transform.position);
-                    if (d < nearestDist)
+                    Vector3 dirToBox = (hit.transform.position - transform.position).normalized;
+
+                    if (Vector3.Dot(facingDir, dirToBox) > 0f)
                     {
-                        nearestDist = d;
-                        nearest = box;
+                        float d = Vector3.Distance(transform.position, hit.transform.position);
+                        if (d < nearestDist)
+                        {
+                            nearestDist = d;
+                            nearest = box;
+                        }
                     }
                 }
             }
@@ -153,6 +160,12 @@ namespace RescueRangers.Player
         {
             Gizmos.color = Color.yellow;
             Gizmos.DrawWireSphere(transform.position, pickupRadius);
+
+            if (Application.isPlaying && _player != null)
+            {
+                Gizmos.color = Color.green;
+                Gizmos.DrawRay(transform.position, _player.FacingDirection.normalized * pickupRadius);
+            }
         }
     }
 }

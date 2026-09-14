@@ -10,8 +10,11 @@ namespace RescueRangers.Player
         [SerializeField] private int startingLives = 3;
 
         public int CurrentHealth { get; private set; }
+        public int MaxHealth => maxHealth;
         public int CurrentLives { get; private set; }
-        public bool IsInvincible { get; private set; }
+
+        private int _invincibilitySources;
+        public bool IsInvincible => _invincibilitySources > 0;
 
         public event Action<int, int> OnHealthChanged;
         public event Action OnPlayerDied;
@@ -25,13 +28,21 @@ namespace RescueRangers.Player
 
         public void TakeDamage(int amount)
         {
-            if (IsInvincible || CurrentHealth <= 0) return;
+            if (IsInvincible || CurrentHealth <= 0)
+            {
+                Debug.Log($"[PlayerHealth] '{name}' โดนดาเมจ {amount} แต่ถูกเพิกเฉย " +
+                    $"(IsInvincible={IsInvincible}, CurrentHealth={CurrentHealth})", this);
+                return;
+            }
 
+            int previousHealth = CurrentHealth;
             CurrentHealth = Mathf.Max(0, CurrentHealth - amount);
+            Debug.Log($"[PlayerHealth] '{name}' โดนดาเมจ {amount} -> เลือดจาก {previousHealth} เหลือ {CurrentHealth}/{maxHealth}", this);
+
             OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
 
             if (CurrentHealth <= 0) HandleDeath();
-            else StartCoroutine(InvincibilityFrames());
+            else StartCoroutine(InvincibilityFrames(invincibleDuration));
         }
 
         public void Heal(int amount)
@@ -53,11 +64,13 @@ namespace RescueRangers.Player
             OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
         }
 
-        private System.Collections.IEnumerator InvincibilityFrames()
+        public void GrantInvincibility(float duration) => StartCoroutine(InvincibilityFrames(duration));
+
+        private System.Collections.IEnumerator InvincibilityFrames(float duration)
         {
-            IsInvincible = true;
-            yield return new WaitForSeconds(invincibleDuration);
-            IsInvincible = false;
+            _invincibilitySources++;
+            yield return new WaitForSeconds(duration);
+            _invincibilitySources--;
         }
     }
 }

@@ -9,9 +9,11 @@ namespace RescueRangers.Interactables
     {
         [Header("Box Stats")]
         [SerializeField] private int damage = 1;
-        [SerializeField] private float breakOnImpactSpeed = 6f;
         [SerializeField] private GameObject breakEffectPrefab;
         [SerializeField] private bool destroyOnBreak = true;
+
+        [Header("Off-Screen Despawn")]
+        [SerializeField] private float offScreenMargin = 0.15f;
 
         private Rigidbody _rb;
         private Collider _col;
@@ -21,6 +23,8 @@ namespace RescueRangers.Interactables
         private Quaternion _originalRotation;
         private bool _damageWhileHeld;
 
+        private bool _hasBeenThrown = false;
+
         public bool IsHeld { get; private set; }
 
         private void Awake()
@@ -29,8 +33,34 @@ namespace RescueRangers.Interactables
             _col = GetComponent<Collider>();
             _originalRotation = transform.rotation;
 
-            _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            _col.isTrigger = false;
+
+            _rb.isKinematic = true;
+            _rb.useGravity = false;
             _rb.constraints = RigidbodyConstraints.FreezeRotation;
+        }
+
+        private void Update()
+        {
+            if (!_hasBeenThrown || IsHeld) return;
+
+            CheckOffScreen();
+        }
+
+        private void CheckOffScreen()
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return;
+
+            Vector3 viewportPos = cam.WorldToViewportPoint(transform.position);
+            bool offScreen = viewportPos.z < 0f
+                || viewportPos.x < -offScreenMargin || viewportPos.x > 1f + offScreenMargin
+                || viewportPos.y < -offScreenMargin || viewportPos.y > 1f + offScreenMargin;
+
+            if (offScreen)
+            {
+                Destroy(gameObject);
+            }
         }
 
         private void FixedUpdate()
@@ -46,10 +76,12 @@ namespace RescueRangers.Interactables
             IsHeld = true;
             _holder = holdPoint;
             _currentHolderOwner = owner;
-            _rb.isKinematic = true;
-            _rb.useGravity = true;
-            _rb.rotation = _originalRotation;
+
             _col.isTrigger = true;
+
+            _rb.isKinematic = true;
+            _rb.useGravity = false;
+            _rb.rotation = _originalRotation;
             _damageWhileHeld = false;
         }
 
@@ -63,6 +95,7 @@ namespace RescueRangers.Interactables
 
         public void Throw(Vector3 velocity, GameObject thrower, Vector3? releasePosition = null)
         {
+            _hasBeenThrown = true;
             IsHeld = false;
             _holder = null;
             _thrownBy = thrower;
@@ -74,36 +107,32 @@ namespace RescueRangers.Interactables
             _rb.useGravity = false;
             _rb.rotation = _originalRotation;
             transform.SetParent(null);
-            _rb.linearVelocity = velocity;
-        }
 
-        private void OnCollisionEnter(Collision collision)
-        {
-            if (IsHeld) return;
-            HandleImpact(collision.gameObject, collision.relativeVelocity.magnitude);
+            _rb.linearVelocity = velocity;
         }
 
         private void OnTriggerEnter(Collider other)
         {
+            // ถ้าถือกล่องอยู่แต่ไม่ได้อยู่ในโหมดซ่อนตัว จะไม่ทำดาเมจ
             if (IsHeld && !_damageWhileHeld) return;
-            HandleImpact(other.gameObject, float.MaxValue);
+
+            // ถ้าไม่ได้ถือกล่องอยู่ และกล่องก็ยังไม่เคยถูกโยนเลย (วางนิ่งๆ บนพื้น) จะไม่ทำดาเมจ
+            if (!IsHeld && !_hasBeenThrown) return;
+
+            HandleImpact(other.gameObject);
         }
 
-        private void HandleImpact(GameObject hitObject, float impactSpeed)
+        private void HandleImpact(GameObject hitObject)
         {
-            if (hitObject == _currentHolderOwner) return;
+            if (hitObject == _currentHolderOwner || hitObject == _thrownBy) return;
+
+            if (hitObject.GetComponent<PlayerHealth>() != null || hitObject.GetComponentInParent<PlayerHealth>() != null) return;
 
             if (hitObject.TryGetComponent(out IDamageable damageable))
             {
                 damageable.TakeDamage(damage);
                 BreakBox();
-                return;
             }
-
-            if (hitObject == _thrownBy) return;
-
-            if (impactSpeed >= breakOnImpactSpeed)
-                BreakBox();
         }
 
         private void BreakBox()
