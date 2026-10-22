@@ -1,0 +1,130 @@
+using UnityEngine;
+using System.Collections;
+
+namespace RescueRangers.Events
+{
+    public class MontereyJackEvent : MonoBehaviour
+    {
+        [Header("Trigger Settings")]
+        [SerializeField] private string playerTag = "Player";
+        [SerializeField] private GameObject boxVisualToHide;
+        private bool _hasTriggered = false;
+
+        [Header("Cheese Settings")]
+        [SerializeField] private GameObject cheeseObject;
+        [SerializeField] private Transform cheeseSpawnPoint;
+        [SerializeField] private float cheesePopHeight = 2f;
+
+        [Header("Monterey Jack Settings")]
+        [SerializeField] private GameObject montereyJack;
+        [SerializeField] private float runSpeed = 8f;
+        [SerializeField] private Transform cheeseWaypoint;
+        [SerializeField] private Transform wallWaypoint;
+        [SerializeField] private Transform exitWaypoint;
+
+        [Header("Wall & Door Settings")]
+        [SerializeField] private Renderer wallRenderer;
+        [SerializeField] private Material wallOpenMaterial;
+        [SerializeField] private GameObject bossDoorTrigger;
+
+        [Header("Camera Shake Settings")]
+        [SerializeField] private float shakeDuration = 0.3f;
+        [SerializeField] private float shakeMagnitude = 0.4f;
+
+        private void Start()
+        {
+            if (cheeseObject != null) cheeseObject.SetActive(false);
+            if (montereyJack != null) montereyJack.SetActive(false);
+            if (bossDoorTrigger != null) bossDoorTrigger.SetActive(false);
+        }
+
+        private void OnTriggerEnter(Collider other)
+        {
+            if (!_hasTriggered && other.CompareTag(playerTag))
+            {
+                _hasTriggered = true;
+
+                if (TryGetComponent(out Collider col)) col.enabled = false;
+
+                if (boxVisualToHide != null)
+                {
+                    Renderer[] renderers = boxVisualToHide.GetComponentsInChildren<Renderer>();
+                    foreach (var r in renderers)
+                    {
+                        r.enabled = false;
+                    }
+                }
+
+                StartCoroutine(PlayCutsceneRoutine());
+            }
+        }
+
+        private IEnumerator PlayCutsceneRoutine()
+        {
+            if (cheeseObject != null && cheeseSpawnPoint != null)
+            {
+                cheeseObject.SetActive(true);
+                Vector3 startPos = cheeseSpawnPoint.position;
+
+                float t = 0f;
+                while (t < 1f)
+                {
+                    t += Time.deltaTime * 2.5f;
+                    float yOffset = Mathf.Sin(t * Mathf.PI) * cheesePopHeight;
+                    cheeseObject.transform.position = startPos + (Vector3.up * yOffset);
+                    yield return null;
+                }
+                cheeseObject.transform.position = startPos;
+            }
+
+            yield return new WaitForSeconds(0.5f);
+
+            if (montereyJack != null && cheeseWaypoint != null)
+            {
+                montereyJack.SetActive(true);
+                yield return StartCoroutine(RunToX(cheeseWaypoint.position.x));
+            }
+
+            if (cheeseObject != null) cheeseObject.SetActive(false);
+
+            if (montereyJack != null && wallWaypoint != null)
+            {
+                yield return StartCoroutine(RunToX(wallWaypoint.position.x));
+            }
+
+            if (wallRenderer != null && wallOpenMaterial != null)
+            {
+                wallRenderer.material = wallOpenMaterial;
+
+                if (Camera.main != null && Camera.main.TryGetComponent(out RescueRangers.CameraSystem.GameCameraController camControl))
+                {
+                    camControl.AddShake(shakeDuration, shakeMagnitude);
+                }
+            }
+
+            if (bossDoorTrigger != null)
+            {
+                bossDoorTrigger.SetActive(true);
+            }
+
+            if (montereyJack != null)
+            {
+                montereyJack.SetActive(false);
+            }
+        }
+
+        private IEnumerator RunToX(float targetX)
+        {
+            while (Mathf.Abs(montereyJack.transform.position.x - targetX) > 0.05f)
+            {
+                float currentY = montereyJack.transform.position.y;
+                float currentZ = montereyJack.transform.position.z;
+
+                Vector3 targetPos = new Vector3(targetX, currentY, currentZ);
+
+                montereyJack.transform.position = Vector3.MoveTowards(montereyJack.transform.position, targetPos, runSpeed * Time.deltaTime);
+                yield return null;
+            }
+        }
+    }
+}

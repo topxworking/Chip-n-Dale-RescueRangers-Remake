@@ -9,7 +9,7 @@ namespace RescueRangers.Player
     public class PlayerController : MonoBehaviour
     {
         [Header("Side-Scrolling Movement")]
-        [SerializeField] private float walkSpeed = 4.5f;
+        [SerializeField] private float runSpeed = 6f;
         [SerializeField] private float airControlMultiplier = 0.7f;
         [SerializeField] private bool lockZPosition = true;
         [SerializeField] private float lockedZValue = 0f;
@@ -20,13 +20,14 @@ namespace RescueRangers.Player
         [SerializeField] private float flipSmoothSpeed = 15f;
 
         [Header("Jump / Gravity")]
-        [SerializeField] private float gravity = -20f;
-        [SerializeField] private float jumpHeight = 1.6f;
+        [SerializeField] private float gravity = -50f;
+        public float jumpHeight = 4f;
         [SerializeField] private float coyoteTime = 0.12f;
         [SerializeField] private float jumpBufferTime = 0.12f;
         [Range(0f, 1f)]
         [SerializeField] private float jumpCutMultiplier = 0.45f;
         [SerializeField] private float minJumpDuration = 0.08f;
+        [SerializeField] private LayerMask headBumpMask;
 
         [Header("Ground Check")]
         [SerializeField] private LayerMask groundMask;
@@ -45,9 +46,16 @@ namespace RescueRangers.Player
         [SerializeField] private float dropThroughRadius = 0.6f;
         [SerializeField] private bool canPassThroughFromBelow = true;
 
+        [Header("Knockback (กระเด็นเมื่อโดนตี)")]
+        [SerializeField] private float knockbackDuration = 0.3f;
+        [SerializeField] private Vector2 knockbackForce = new Vector2(4f, 5f);
+
         [Header("References")]
         [SerializeField] private Transform modelRoot;
         [SerializeField] private Animator animator;
+
+        [Header("Effects")]
+        [SerializeField] private ParticleSystem runParticleSystem;
 
         private CharacterController _controller;
         private PlayerControls _controls;
@@ -68,9 +76,16 @@ namespace RescueRangers.Player
         private float _standingHeight;
         private Vector3 _standingCenter;
 
+        private bool _isKnockedBack;
+        private float _knockbackTimer;
+
+        private bool _isHolding;
+
         private readonly HashSet<Collider> _ignoredFromBelow = new HashSet<Collider>();
         private readonly List<Collider> _toRestore = new List<Collider>();
         private readonly HashSet<Collider> _dropThroughActive = new HashSet<Collider>();
+
+        private bool _hasJumped;
 
         public bool CanMove { get; set; } = true;
         public Vector3 FacingDirection => _facingRight ? Vector3.right : Vector3.left;
@@ -109,10 +124,12 @@ namespace RescueRangers.Player
 
         private void OnJump(InputAction.CallbackContext ctx)
         {
+            if (_isKnockedBack) return;
+
             if (_isCrouching && canDropThrough)
                 TryDropThroughPlatform();
             else
-            _jumpBufferTimer = jumpBufferTime;
+                _jumpBufferTimer = jumpBufferTime;
         }
 
         private void TryDropThroughPlatform()
@@ -189,17 +206,52 @@ namespace RescueRangers.Player
         private void Update()
         {
             GroundCheck();
-            HandleCrouch();
-            HandlePassThroughFromBelow();
-            HandleFacing();
+
+            if (_isKnockedBack)
+            {
+                _knockbackTimer -= Time.deltaTime;
+                if (_knockbackTimer <= 0f)
+                {
+                    _isKnockedBack = false;
+                    _velocity.x = 0f;
+                }
+            }
+            else
+            {
+                HandleCrouch();
+                HandlePassThroughFromBelow();
+                HandleFacing();
+            }
+
             HandleSideScrollMovement();
             HandleGravityAndJump();
+            HandleEffects();
 
             if (animator != null)
             {
-                animator.SetFloat("Speed", _isCrouching ? 0f : Mathf.Abs(_moveInput.x));
+                animator.SetFloat("Speed", _isCrouching || _isKnockedBack ? 0f : Mathf.Abs(_moveInput.x));
                 animator.SetBool("IsGrounded", _isGrounded);
                 animator.SetBool("IsCrouching", _isCrouching);
+
+                animator.SetBool("IsHolding", _isHolding);
+            }
+        }
+
+        private void HandleEffects()
+        {
+            if (runParticleSystem == null) return;
+
+            bool isRunning = _isGrounded && Mathf.Abs(_moveInput.x) > 0.05f && !_isKnockedBack && !IsCrouching && CanMove;
+
+            if (isRunning)
+            {
+                if (!runParticleSystem.isPlaying)
+                    runParticleSystem.Play();
+            }
+            else
+            {
+                if (runParticleSystem.isPlaying)
+                    runParticleSystem.Stop();
             }
         }
 
@@ -238,12 +290,28 @@ namespace RescueRangers.Player
             bool sphereHit = Physics.SphereCast(origin, _controller.radius * 0.95f, Vector3.down,
                 out _, _controller.radius + groundCheckDistance, effectiveMask, QueryTriggerInteraction.Ignore);
 
+            bool wasGrounded = _isGrounded;
+
             _isGrounded = sphereHit || _controller.isGrounded;
+
+            if (_isGrounded && !wasGrounded)
+            {
+                if (_hasJumped && RescueRangers.Audio.AudioManager.Instance != null)
+                {
+                    RescueRangers.Audio.AudioManager.Instance.PlayJump();
+                }
+
+                _hasJumped = false;
+            }
 
             if (_isGrounded)
             {
                 _coyoteTimer = coyoteTime;
-                if (_velocity.y < 0f) _velocity.y = -2f;
+
+                if (_controller.isGrounded && _velocity.y < 0f)
+                {
+                    _velocity.y = -2f;
+                }
             }
             else
             {
@@ -263,18 +331,26 @@ namespace RescueRangers.Player
 
         private void HandleSideScrollMovement()
         {
-            if (!CanMove)
+            if (!CanMove || _isKnockedBack)
             {
-                _controller.Move(Vector3.up * _velocity.y * Time.deltaTime);
+                float pushX = _isKnockedBack ? _velocity.x : 0f;
+                Vector3 move = new Vector3(pushX, _velocity.y, 0f);
+
+                _controller.Move(move * Time.deltaTime);
+                EnforceZLock();
                 return;
             }
 
             float control = _isGrounded ? 1f : airControlMultiplier;
-            float horizontal = _isCrouching ? 0f : _moveInput.x * walkSpeed * control;
+            float horizontal = _isCrouching ? 0f : _moveInput.x * runSpeed * control;
 
-            Vector3 move = new Vector3(horizontal, _velocity.y, 0f);
-            _controller.Move(move * Time.deltaTime);
+            Vector3 normalMove = new Vector3(horizontal, _velocity.y, 0f);
+            _controller.Move(normalMove * Time.deltaTime);
+            EnforceZLock();
+        }
 
+        private void EnforceZLock()
+        {
             if (lockZPosition && !Mathf.Approximately(transform.position.z, lockedZValue))
             {
                 Vector3 pos = transform.position;
@@ -285,6 +361,24 @@ namespace RescueRangers.Player
 
         private void HandleGravityAndJump()
         {
+            if (_isKnockedBack)
+            {
+                _velocity.y += gravity * Time.deltaTime;
+                return;
+            }
+
+            if (_velocity.y > 0f)
+            {
+                Vector3 headPos = transform.position + _controller.center + (Vector3.up * (_controller.height * 0.5f));
+                float checkRadius = _controller.radius * 0.5f;
+
+                if (Physics.CheckSphere(headPos + (Vector3.up * 0.1f), checkRadius, headBumpMask, QueryTriggerInteraction.Ignore))
+                {
+                    _velocity.y = -2f;
+                    _jumpInProgress = false;
+                }
+            }
+
             _jumpBufferTimer -= Time.deltaTime;
 
             bool canJumpNow = _coyoteTimer > 0f && !_isCrouching;
@@ -298,6 +392,8 @@ namespace RescueRangers.Player
                 _jumpTimer = 0f;
                 _jumpWasCut = false;
                 _jumpInProgress = true;
+
+                _hasJumped = true;
             }
 
             if (_jumpInProgress)
@@ -317,6 +413,61 @@ namespace RescueRangers.Player
             _velocity.y += gravity * Time.deltaTime;
         }
 
+        public void ApplyKnockback(Transform damageSource = null)
+        {
+            _isKnockedBack = true;
+            _knockbackTimer = knockbackDuration;
+
+            float dirX = 1f;
+            if (damageSource != null)
+            {
+                dirX = transform.position.x > damageSource.position.x ? 1f : -1f;
+            }
+            else
+            {
+                dirX = _facingRight ? -1f : 1f;
+            }
+
+            _velocity.x = dirX * knockbackForce.x;
+            _velocity.y = knockbackForce.y;
+
+            _jumpInProgress = false;
+            _isCrouching = false;
+            _hasJumped = false;
+
+            _controller.height = _standingHeight;
+            _controller.center = _standingCenter;
+        }
+
+        public void SetHoldingState(bool isHolding)
+        {
+            _isHolding = isHolding;
+        }
+
+        public void TriggerPickUpAnimation()
+        {
+            if (animator != null) animator.SetTrigger("PickUp");
+        }
+
+        public void TriggerThrowAnimation()
+        {
+            if (animator != null) animator.SetTrigger("Throw");
+        }
+
         public PlayerControls Controls => _controls ??= new PlayerControls();
+
+        private void OnDrawGizmosSelected()
+        {
+            CharacterController cc = GetComponent<CharacterController>();
+            if (cc != null)
+            {
+                Vector3 headPos = transform.position + cc.center + (Vector3.up * (cc.height * 0.5f));
+                Vector3 checkPos = headPos + (Vector3.up * 0.1f);
+                float checkRadius = cc.radius * 0.5f;
+
+                Gizmos.color = Color.red;
+                Gizmos.DrawWireSphere(checkPos, checkRadius);
+            }
+        }
     }
 }

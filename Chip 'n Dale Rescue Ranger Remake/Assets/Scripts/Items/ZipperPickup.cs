@@ -38,8 +38,10 @@ namespace RescueRangers.Items
             if (collectEffectPrefab != null)
                 Instantiate(collectEffectPrefab, transform.position, Quaternion.identity);
 
-            if (collectSfx != null)
-                AudioSource.PlayClipAtPoint(collectSfx, transform.position);
+            if (RescueRangers.Audio.AudioManager.Instance != null)
+            {
+                RescueRangers.Audio.AudioManager.Instance.PlayZipperCollect();
+            }
 
             Destroy(gameObject);
         }

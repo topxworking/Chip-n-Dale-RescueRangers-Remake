@@ -6,8 +6,14 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/Scenes/MainMenu.unity
+    guid: 3fa12be3a59656b4dbf264cd121a84d7
+  - enabled: 1
+    path: Assets/Scenes/Zone0.unity
+    guid: 2cfac96b94b2a7b469a2f6ed1539e65c
+  - enabled: 1
+    path: Assets/Scenes/GameOver.unity
+    guid: 68f13dc23a91fed4e9c1082118f08022
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

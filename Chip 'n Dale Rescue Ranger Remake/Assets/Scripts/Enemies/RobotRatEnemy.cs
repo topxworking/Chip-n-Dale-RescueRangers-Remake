@@ -1,0 +1,268 @@
+using UnityEngine;
+using RescueRangers.Player;
+using RescueRangers.Core;
+
+namespace RescueRangers.Enemies
+{
+    [RequireComponent(typeof(Collider))]
+    public class RobotRatEnemy : MonoBehaviour, IDamageable
+    {
+        public enum MovementStyle { Walk, ContinuousBouncing }
+
+        [Header("Animation & Model")]
+        [SerializeField] private Animator animator;
+        [SerializeField] private Transform modelRoot;
+        [SerializeField] private bool startFacingRight = false;
+        [SerializeField] private float flipSmoothSpeed = 15f;
+
+        [Header("Activation (ระบบตื่น)")]
+        [SerializeField] private float activationRadius = 8f;
+        [SerializeField] private LayerMask playerMask;
+
+        [Header("Movement & Patrol Distance")]
+        [SerializeField] private MovementStyle movementStyle = MovementStyle.Walk;
+        [SerializeField] private float moveSpeed = 2f;
+        [SerializeField] private float patrolDistance = 5f;
+
+        [Header("Ground Check & Gravity")]
+        [SerializeField] private LayerMask groundMask;
+        [SerializeField] private LayerMask oneWayPlatformMask;
+        [SerializeField] private float groundCheckDistance = 0.5f;
+        [SerializeField] private float raycastOriginOffset = 0.5f;
+        [SerializeField] private float gravity = -40f;
+
+        [Header("Jump Settings")]
+        [Tooltip("แรงกระโดดปกติ (สำหรับโหมด Continuous Bouncing)")]
+        [SerializeField] private float jumpForce = 12f;
+        [SerializeField] private bool canJumpOnTrigger = true;
+        [Tooltip("แรงกระโดดพิเศษเมื่อเหยียบ Jump Trigger")]
+        [SerializeField] private float triggerJumpForce = 18f;
+
+        [Header("Raycast Detection")]
+        [SerializeField] private Transform wallCheck;
+        [SerializeField] private float wallCheckDistance = 0.5f;
+        [SerializeField] private LayerMask obstacleLayer;
+
+        [Header("Contact Damage")]
+        [SerializeField] private float contactRadius = 0.6f;
+        [SerializeField] private int contactDamage = 1;
+        [SerializeField] private float contactDamageInterval = 1f;
+
+        private Collider _collider;
+        private Vector3 _velocity;
+        private int _facingDirection;
+        private bool _hasBeenActivated = false;
+        private float _contactTimer;
+        private bool _isGrounded;
+        private Vector3 _startPosition;
+
+        private static readonly int SpeedHash = Animator.StringToHash("Speed");
+        private static readonly int IsGroundedHash = Animator.StringToHash("IsGrounded");
+
+        private void Awake()
+        {
+            _collider = GetComponent<Collider>();
+            _collider.isTrigger = true;
+
+            if (modelRoot == null) modelRoot = transform;
+            _facingDirection = startFacingRight ? 1 : -1;
+        }
+
+        private void Start()
+        {
+            _startPosition = transform.position;
+        }
+
+        private void Update()
+        {
+            ApplyGroundAndGravity();
+
+            if (!_hasBeenActivated)
+            {
+                CheckActivation();
+            }
+
+            if (_hasBeenActivated)
+            {
+                _velocity.x = _facingDirection * moveSpeed;
+                transform.position += Vector3.right * _velocity.x * Time.deltaTime;
+
+                CheckWallAndPatrolBounds();
+            }
+            else
+            {
+                _velocity.x = 0f;
+            }
+
+            CheckContactDamage();
+            _contactTimer -= Time.deltaTime;
+
+            UpdateFacing();
+            UpdateAnimation();
+        }
+
+        private void ApplyGroundAndGravity()
+        {
+            Vector3 rayOrigin = transform.position + (Vector3.up * raycastOriginOffset);
+            float totalRayDistance = groundCheckDistance + raycastOriginOffset;
+            LayerMask combinedMask = groundMask | oneWayPlatformMask;
+
+            _isGrounded = false;
+
+            if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, totalRayDistance, combinedMask, QueryTriggerInteraction.Ignore))
+            {
+                if (_velocity.y <= 0f)
+                {
+                    _isGrounded = true;
+                    _velocity.y = 0f;
+                    transform.position = new Vector3(transform.position.x, hit.point.y, transform.position.z);
+                }
+            }
+
+            if (_isGrounded)
+            {
+                if (_hasBeenActivated && movementStyle == MovementStyle.ContinuousBouncing)
+                {
+                    _velocity.y = jumpForce;
+                    _isGrounded = false;
+                }
+            }
+            else
+            {
+                _velocity.y += gravity * Time.deltaTime;
+                transform.position += Vector3.up * _velocity.y * Time.deltaTime;
+            }
+        }
+
+        private void CheckActivation()
+        {
+            Collider[] hits = Physics.OverlapSphere(transform.position, activationRadius, playerMask);
+            if (hits.Length > 0)
+            {
+                _hasBeenActivated = true;
+                float diffX = hits[0].transform.position.x - transform.position.x;
+                _facingDirection = diffX > 0 ? 1 : -1;
+            }
+        }
+
+        private void CheckWallAndPatrolBounds()
+        {
+            if (wallCheck != null)
+            {
+                Vector3 origin = wallCheck.position;
+                Vector3 direction = new Vector3(_facingDirection, 0f, 0f);
+
+                if (Physics.Raycast(origin, direction, wallCheckDistance, obstacleLayer))
+                {
+                    _facingDirection *= -1;
+                    return;
+                }
+            }
+
+            if (patrolDistance > 0f)
+            {
+                Vector3 referencePos = Application.isPlaying ? _startPosition : transform.position;
+                float distanceFromStart = transform.position.x - referencePos.x;
+
+                if (_facingDirection == 1 && distanceFromStart >= patrolDistance)
+                {
+                    _facingDirection = -1;
+                }
+                else if (_facingDirection == -1 && Mathf.Abs(distanceFromStart) >= patrolDistance)
+                {
+                    _facingDirection = 1;
+                }
+            }
+        }
+
+        private void CheckContactDamage()
+        {
+            if (_contactTimer > 0f) return;
+
+            Collider[] hits = Physics.OverlapSphere(transform.position, contactRadius, playerMask);
+            foreach (var hit in hits)
+            {
+                PlayerHealth playerHealth = hit.GetComponentInParent<PlayerHealth>();
+                if (playerHealth == null) continue;
+
+                playerHealth.TakeDamage(contactDamage);
+                _contactTimer = contactDamageInterval;
+                break;
+            }
+        }
+
+        private void UpdateFacing()
+        {
+            float targetY = _facingDirection == 1 ? 90f : -90f;
+            Quaternion targetRotation = Quaternion.Euler(0f, targetY, 0f);
+            modelRoot.localRotation = Quaternion.Slerp(modelRoot.localRotation, targetRotation, flipSmoothSpeed * Time.deltaTime);
+
+            if (wallCheck != null)
+            {
+                Vector3 wallCheckLocalPos = wallCheck.localPosition;
+                wallCheckLocalPos.x = Mathf.Abs(wallCheckLocalPos.x) * _facingDirection;
+                wallCheck.localPosition = wallCheckLocalPos;
+            }
+        }
+
+        private void UpdateAnimation()
+        {
+            if (animator == null) return;
+
+            animator.SetFloat(SpeedHash, Mathf.Abs(_velocity.x));
+            animator.SetBool(IsGroundedHash, _isGrounded);
+        }
+
+        public void TakeDamage(int damage)
+        {
+            if (RescueRangers.Audio.AudioManager.Instance != null)
+            {
+                RescueRangers.Audio.AudioManager.Instance.PlayHitEnemy();
+            }
+
+            Destroy(gameObject);
+        }
+
+        private void OnTriggerEnter(Collider other)
+        {
+            if (_hasBeenActivated && canJumpOnTrigger && movementStyle == MovementStyle.Walk && _isGrounded && other.CompareTag("EnemyJumpTrigger"))
+            {
+                _velocity.y = triggerJumpForce;
+                _isGrounded = false;
+            }
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            Gizmos.color = Color.white;
+            Gizmos.DrawWireSphere(transform.position, activationRadius);
+
+            Gizmos.color = Color.magenta;
+            Gizmos.DrawWireSphere(transform.position, contactRadius);
+
+            Gizmos.color = Color.green;
+            Vector3 origin = transform.position + (Vector3.up * raycastOriginOffset);
+            Gizmos.DrawLine(origin, origin + (Vector3.down * (groundCheckDistance + raycastOriginOffset)));
+
+            if (wallCheck != null)
+            {
+                Gizmos.color = Color.red;
+                int gizmoFacing = Application.isPlaying ? _facingDirection : (startFacingRight ? 1 : -1);
+                Vector3 direction = new Vector3(gizmoFacing, 0, 0);
+                Gizmos.DrawLine(wallCheck.position, wallCheck.position + direction * wallCheckDistance);
+            }
+
+            if (patrolDistance > 0f)
+            {
+                Gizmos.color = Color.yellow;
+                Vector3 centerPos = Application.isPlaying ? _startPosition : transform.position;
+                Vector3 leftLimit = centerPos + Vector3.left * patrolDistance;
+                Vector3 rightLimit = centerPos + Vector3.right * patrolDistance;
+
+                Gizmos.DrawLine(leftLimit + Vector3.up * 0.5f, leftLimit + Vector3.down * 0.5f);
+                Gizmos.DrawLine(rightLimit + Vector3.up * 0.5f, rightLimit + Vector3.down * 0.5f);
+                Gizmos.DrawLine(leftLimit, rightLimit);
+            }
+        }
+    }
+}

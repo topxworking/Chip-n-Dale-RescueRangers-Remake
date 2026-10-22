@@ -12,6 +12,10 @@ namespace RescueRangers.Interactables
         [SerializeField] private GameObject breakEffectPrefab;
         [SerializeField] private bool destroyOnBreak = true;
 
+        [Header("Weight Settings (น้ำหนัก)")]
+        [SerializeField] private bool isHeavy = false;
+        public bool IsHeavy => isHeavy;
+
         [Header("Off-Screen Despawn")]
         [SerializeField] private float offScreenMargin = 0.15f;
 
@@ -43,7 +47,6 @@ namespace RescueRangers.Interactables
         private void Update()
         {
             if (!_hasBeenThrown || IsHeld) return;
-
             CheckOffScreen();
         }
 
@@ -63,14 +66,6 @@ namespace RescueRangers.Interactables
             }
         }
 
-        private void FixedUpdate()
-        {
-            if (IsHeld && _holder != null)
-            {
-                _rb.MovePosition(_holder.position);
-            }
-        }
-
         public void PickUp(Transform holdPoint, GameObject owner = null)
         {
             IsHeld = true;
@@ -81,8 +76,18 @@ namespace RescueRangers.Interactables
 
             _rb.isKinematic = true;
             _rb.useGravity = false;
-            _rb.rotation = _originalRotation;
+
+            _rb.interpolation = RigidbodyInterpolation.None;
+
             _damageWhileHeld = false;
+
+            if (_holder != null)
+            {
+                transform.SetParent(_holder);
+                transform.localPosition = Vector3.zero;
+
+                transform.localRotation = Quaternion.identity;
+            }
         }
 
         public void SetDamageWhileHeld(bool enabled) => _damageWhileHeld = enabled;
@@ -91,6 +96,10 @@ namespace RescueRangers.Interactables
         {
             if (!IsHeld) return;
             _holder = newHolder;
+
+            transform.SetParent(_holder);
+            transform.localPosition = Vector3.zero;
+            transform.localRotation = Quaternion.identity;
         }
 
         public void Throw(Vector3 velocity, GameObject thrower, Vector3? releasePosition = null)
@@ -100,23 +109,25 @@ namespace RescueRangers.Interactables
             _holder = null;
             _thrownBy = thrower;
 
+            transform.SetParent(null);
+
             if (releasePosition.HasValue)
+            {
+                transform.position = releasePosition.Value;
                 _rb.position = releasePosition.Value;
+            }
 
             _rb.isKinematic = false;
             _rb.useGravity = false;
-            _rb.rotation = _originalRotation;
-            transform.SetParent(null);
-
+            transform.rotation = _originalRotation;
             _rb.linearVelocity = velocity;
+
+            _rb.interpolation = RigidbodyInterpolation.Interpolate;
         }
 
         private void OnTriggerEnter(Collider other)
         {
-            // ถ้าถือกล่องอยู่แต่ไม่ได้อยู่ในโหมดซ่อนตัว จะไม่ทำดาเมจ
             if (IsHeld && !_damageWhileHeld) return;
-
-            // ถ้าไม่ได้ถือกล่องอยู่ และกล่องก็ยังไม่เคยถูกโยนเลย (วางนิ่งๆ บนพื้น) จะไม่ทำดาเมจ
             if (!IsHeld && !_hasBeenThrown) return;
 
             HandleImpact(other.gameObject);

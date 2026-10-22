@@ -5,6 +5,9 @@ TagManager:
   serializedVersion: 3
   tags:
   - Enemy
+  - Star
+  - Flower
+  - EnemyJumpTrigger
   layers:
   - Default
   - TransparentFX
@@ -18,11 +21,11 @@ TagManager:
   - Hidden
   - OneWayPlatform
   - Enemy
-  - 
-  - 
-  - 
-  - 
-  - 
+  - Lightning
+  - Zipper
+  - Star
+  - Flower
+  - Environment
   - 
   - 
   - 
