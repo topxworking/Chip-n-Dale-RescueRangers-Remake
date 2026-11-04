@@ -7,16 +7,16 @@ namespace RescueRangers.Enemies.Bosses
     [RequireComponent(typeof(Collider))]
     public class BossWeakPoint : MonoBehaviour, IDamageable
     {
-        [Tooltip("ลาก Game Object ที่มีสคริปต์ Zone0Boss มาใส่ช่องนี้")]
         [SerializeField] private Zone0Boss mainBoss;
 
         [Header("Damage Visuals (เอฟเฟกต์ตอนโดนตี)")]
-        [Tooltip("Renderer ของจุดอ่อนที่ต้องการให้กระพริบ")]
         [SerializeField] private Renderer weakPointRenderer;
-        [Tooltip("ความถี่ในการสลับสีขาวกับสีเดิม (วินาที)")]
         [SerializeField] private float blinkInterval = 0.1f;
-        [Tooltip("Material สีขาวสำหรับตอนกระพริบ")]
         [SerializeField] private Material whiteFlashMaterial;
+
+        [Header("Effects")]
+        [SerializeField] private GameObject lightningParticlePrefab;
+        [SerializeField] private Vector3 effectOffset = new Vector3(0f, 1f, 0f);
 
         private Material _originalMaterial;
         private Coroutine _flashCoroutine;
@@ -43,6 +43,11 @@ namespace RescueRangers.Enemies.Bosses
                 if (mainBoss.IsInvulnerable || mainBoss.IsDefeated) return;
 
                 mainBoss.TakeDamage(amount);
+
+                if (lightningParticlePrefab != null)
+                {
+                    Instantiate(lightningParticlePrefab, transform.position + effectOffset, Quaternion.identity);
+                }
 
                 if (weakPointRenderer != null && whiteFlashMaterial != null)
                 {

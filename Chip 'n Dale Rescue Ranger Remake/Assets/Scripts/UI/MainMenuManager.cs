@@ -1,8 +1,7 @@
-using System;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Utilities;
+using UnityEngine.UI;
 
 namespace RescueRangers.UI
 {
@@ -12,36 +11,43 @@ namespace RescueRangers.UI
         [SerializeField] private GameObject titlePanel;
         [SerializeField] private GameObject modeSelectPanel;
         [SerializeField] private GameObject charSelectPanel;
+        [SerializeField] private GameObject controlsPanel;
 
-        [Header("Next Scene")]
+        [Header("Transition & Next Scene")]
         [SerializeField] private string cutsceneSceneName = "Cutscene_01";
+        [SerializeField] private Image fadeOverlay;
+        [SerializeField] private float fadeDuration = 1.0f;
 
         public static int NumberOfPlayers = 1;
-        public static string Player1Character = "Chip";
-
-        private IDisposable _anyButtonPressSubscription;
+        public static string Player1Character = "Dale";
 
         private void Start()
         {
+            if (fadeOverlay != null)
+            {
+                Color c = fadeOverlay.color;
+                c.a = 0f;
+                fadeOverlay.color = c;
+                fadeOverlay.gameObject.SetActive(false);
+            }
+
             ShowPanel(titlePanel);
         }
 
-        private void OnEnable()
+        public void OnPlayClicked()
         {
-            _anyButtonPressSubscription = InputSystem.onAnyButtonPress.Call(control => OnAnyButtonPressed(control));
+            ShowPanel(modeSelectPanel);
         }
 
-        private void OnDisable()
+        public void OnControlsClicked()
         {
-            _anyButtonPressSubscription?.Dispose();
+            ShowPanel(controlsPanel);
         }
 
-        private void OnAnyButtonPressed(InputControl control)
+        public void OnQuitClicked()
         {
-            if (titlePanel.activeSelf)
-            {
-                ShowPanel(modeSelectPanel);
-            }
+            Debug.Log("Quit Game");
+            Application.Quit();
         }
 
         public void Select1PlayerMode()
@@ -52,37 +58,62 @@ namespace RescueRangers.UI
 
         public void Select2PlayerMode()
         {
-            NumberOfPlayers = 2;
-            Player1Character = "Chip";
-            LoadCutscene();
+            Debug.Log("2 Player Mode is disabled.");
         }
 
         public void SelectCharacterChip()
         {
-            Player1Character = "Chip";
-            LoadCutscene();
+            Debug.Log("Chip is not available.");
         }
 
         public void SelectCharacterDale()
         {
             Player1Character = "Dale";
-            LoadCutscene();
+            StartCoroutine(FadeAndLoadRoutine());
         }
 
-        private void LoadCutscene()
+        public void OnBackToTitleClicked()
         {
-            Debug.Log($"[MainMenu] เตรียมโหลด Cutscene... (ผู้เล่น: {NumberOfPlayers} คน, P1: {Player1Character})");
-            SceneManager.LoadScene(cutsceneSceneName);
+            ShowPanel(titlePanel);
+        }
+
+        public void OnBackToModeSelectClicked()
+        {
+            ShowPanel(modeSelectPanel);
         }
 
         private void ShowPanel(GameObject panelToShow)
         {
-            titlePanel.SetActive(false);
-            modeSelectPanel.SetActive(false);
-            charSelectPanel.SetActive(false);
+            if (titlePanel != null) titlePanel.SetActive(false);
+            if (modeSelectPanel != null) modeSelectPanel.SetActive(false);
+            if (charSelectPanel != null) charSelectPanel.SetActive(false);
+            if (controlsPanel != null) controlsPanel.SetActive(false);
 
             if (panelToShow != null)
                 panelToShow.SetActive(true);
+        }
+
+        private IEnumerator FadeAndLoadRoutine()
+        {
+            if (fadeOverlay != null)
+            {
+                fadeOverlay.gameObject.SetActive(true);
+                float elapsed = 0f;
+                Color startColor = fadeOverlay.color;
+                startColor.a = 0f;
+                fadeOverlay.color = startColor;
+
+                while (elapsed < fadeDuration)
+                {
+                    elapsed += Time.deltaTime;
+                    float a = Mathf.Clamp01(elapsed / fadeDuration);
+                    fadeOverlay.color = new Color(startColor.r, startColor.g, startColor.b, a);
+                    yield return null;
+                }
+            }
+
+            Debug.Log($"[MainMenu] เตรียมโหลด Cutscene... (ผู้เล่น: {NumberOfPlayers} คน, P1: {Player1Character})");
+            SceneManager.LoadScene(cutsceneSceneName);
         }
     }
 }

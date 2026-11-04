@@ -228,6 +228,10 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 11
       objectReference: {fileID: 0}
+    - target: {fileID: -771812329354200220, guid: 76725a4c815602549b75983ff07e0bb8, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 4
+      objectReference: {fileID: 0}
     - target: {fileID: -705796434101684797, guid: 76725a4c815602549b75983ff07e0bb8, type: 3}
       propertyPath: m_Layer
       value: 11

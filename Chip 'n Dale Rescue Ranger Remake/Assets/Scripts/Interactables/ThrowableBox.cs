@@ -19,6 +19,9 @@ namespace RescueRangers.Interactables
         [Header("Off-Screen Despawn")]
         [SerializeField] private float offScreenMargin = 0.15f;
 
+        [Header("Throw Effects")]
+        [SerializeField] private ParticleSystem throwTrailParticle;
+
         private Rigidbody _rb;
         private Collider _col;
         private Transform _holder;
@@ -42,6 +45,8 @@ namespace RescueRangers.Interactables
             _rb.isKinematic = true;
             _rb.useGravity = false;
             _rb.constraints = RigidbodyConstraints.FreezeRotation;
+
+            if (throwTrailParticle != null ) throwTrailParticle.Stop();
         }
 
         private void Update()
@@ -88,6 +93,8 @@ namespace RescueRangers.Interactables
 
                 transform.localRotation = Quaternion.identity;
             }
+
+            if (throwTrailParticle != null) throwTrailParticle.Stop();
         }
 
         public void SetDamageWhileHeld(bool enabled) => _damageWhileHeld = enabled;
@@ -123,6 +130,8 @@ namespace RescueRangers.Interactables
             _rb.linearVelocity = velocity;
 
             _rb.interpolation = RigidbodyInterpolation.Interpolate;
+
+            if (throwTrailParticle != null) throwTrailParticle.Play();
         }
 
         private void OnTriggerEnter(Collider other)
@@ -150,6 +159,15 @@ namespace RescueRangers.Interactables
         {
             if (breakEffectPrefab != null)
                 Instantiate(breakEffectPrefab, transform.position, Quaternion.identity);
+
+            if (throwTrailParticle != null)
+            {
+                throwTrailParticle.Stop();
+
+                throwTrailParticle.transform.SetParent(null);
+
+                Destroy(throwTrailParticle.gameObject, 2f);
+            }
 
             if (destroyOnBreak) Destroy(gameObject);
         }

@@ -120,6 +120,7 @@ MonoBehaviour:
     m_Bits: 64
   movementStyle: 1
   moveSpeed: 2
+  patrolDistance: 5
   groundMask:
     serializedVersion: 2
     m_Bits: 1408
@@ -131,6 +132,7 @@ MonoBehaviour:
   gravity: -40
   jumpForce: 10
   canJumpOnTrigger: 1
+  triggerJumpForce: 18
   wallCheck: {fileID: 830989110700194316}
   wallCheckDistance: 0.5
   obstacleLayer:
@@ -298,6 +300,10 @@ PrefabInstance:
     - target: {fileID: 2992982092077128809, guid: 5a84a3fc6cfc3b64f93c64d8b87a94eb, type: 3}
       propertyPath: m_Layer
       value: 11
+      objectReference: {fileID: 0}
+    - target: {fileID: 3323828778317372707, guid: 5a84a3fc6cfc3b64f93c64d8b87a94eb, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 3663984233238504603, guid: 5a84a3fc6cfc3b64f93c64d8b87a94eb, type: 3}
       propertyPath: m_Layer
