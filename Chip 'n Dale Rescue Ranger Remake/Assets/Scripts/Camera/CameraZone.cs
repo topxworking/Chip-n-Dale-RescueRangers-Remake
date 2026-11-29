@@ -10,6 +10,12 @@ namespace RescueRangers.CameraSystem
         public float lockAxisValue = 0f;
         public Vector2 lockedCameraPosition;
 
+        [Header("Transition Settings (การสมูทกล้อง)")]
+        [Tooltip("เปิดเพื่อให้กล้องค่อยๆ เลื่อนไปยังกรอบใหม่หรือจุดที่ล็อคไว้")]
+        public bool smoothTransition = true;
+        [Tooltip("ความเร็วในการเลื่อนกล้องไปยังจุดใหม่ (ยิ่งมากยิ่งเร็ว)")]
+        public float transitionSpeed = 5f;
+
         [Header("Direction Locks (ล็อคทิศทางอัตโนมัติ)")]
         [Tooltip("ติ๊กเพื่อล็อคไม่ให้กล้องถอยซ้ายจากจุดที่เดินชน Trigger")]
         public bool preventScrollLeft = false;
@@ -45,6 +51,11 @@ namespace RescueRangers.CameraSystem
                 }
 
                 _cameraController.ApplyZoneSettings(this);
+
+                if (Time.timeSinceLevelLoad < 0.2f)
+                {
+                    _cameraController.SnapToTarget();
+                }
             }
         }
 

@@ -20,14 +20,14 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 3520
+        m_Bits: 3264
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: cba8b52279a0e6c44b1caeeb9095b120, type: 2}
     overrideMaterialPassIndex: 0
     overrideShader: {fileID: 0}
     overrideShaderPassIndex: 0
     overrideMode: 1
-    overrideDepthState: 1
+    overrideDepthState: 0
     depthCompareFunction: 2
     enableWrite: 0
     stencilSettings:
@@ -80,7 +80,7 @@ MonoBehaviour:
     m_Bits: 4294967295
   m_OpaqueLayerMask:
     serializedVersion: 2
-    m_Bits: 127799
+    m_Bits: 127543
   m_TransparentLayerMask:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -119,7 +119,7 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 3264
+        m_Bits: 1052096
       PassNames: []
     overrideMaterial: {fileID: 0}
     overrideMaterialPassIndex: 0

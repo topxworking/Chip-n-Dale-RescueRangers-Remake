@@ -9,11 +9,12 @@ namespace RescueRangers.UI
     {
         public static UIManager Instance { get; private set; }
 
-        [Header("Health UI")]
+        [Header("Health & Lives UI")]
         [SerializeField] private PlayerHealth playerHealth;
         [SerializeField] private Image[] heartImages;
         [SerializeField] private Sprite fullHeartSprite;
         [SerializeField] private Sprite emptyHeartSprite;
+        [SerializeField] private TextMeshProUGUI livesText;
 
         [Header("Collectibles UI")]
         [SerializeField] private TextMeshProUGUI starsText;
@@ -33,18 +34,19 @@ namespace RescueRangers.UI
             if (playerHealth == null)
                 playerHealth = FindAnyObjectByType<PlayerHealth>();
 
-            if (playerHealth == null)
-            {
-                return;
-            }
+            if (playerHealth == null) return;
 
             playerHealth.OnHealthChanged += UpdateHearts;
+            playerHealth.OnLivesChanged += UpdateLives;
         }
 
         private void Start()
         {
             if (playerHealth != null)
+            {
                 UpdateHearts(playerHealth.CurrentHealth, playerHealth.MaxHealth);
+                UpdateLives(playerHealth.CurrentLives);
+            }
 
             UpdateCollectiblesUI();
         }
@@ -52,7 +54,10 @@ namespace RescueRangers.UI
         private void OnDisable()
         {
             if (playerHealth != null)
+            {
                 playerHealth.OnHealthChanged -= UpdateHearts;
+                playerHealth.OnLivesChanged -= UpdateLives;
+            }
         }
 
         private void UpdateHearts(int current, int max)
@@ -69,6 +74,14 @@ namespace RescueRangers.UI
 
                 heartImages[i].enabled = true;
                 heartImages[i].sprite = i < current ? fullHeartSprite : emptyHeartSprite;
+            }
+        }
+
+        private void UpdateLives(int lives)
+        {
+            if (livesText != null)
+            {
+                livesText.text = $"P x {Mathf.Max(0, lives)}";
             }
         }
 

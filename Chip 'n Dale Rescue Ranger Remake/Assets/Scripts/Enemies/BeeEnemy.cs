@@ -1,15 +1,36 @@
+using System.Collections;
 using UnityEngine;
+using RescueRangers.Core;
+using RescueRangers.Player;
 
 namespace RescueRangers.Enemies
 {
-    public class BeeEnemy : MonoBehaviour
+    public class BeeEnemy : MonoBehaviour, IDamageable
     {
-        private enum State { Idle, FlyingHorizontal, Diving }
+        private enum State { Idle, FlyingHorizontal, Diving, Defeated }
 
         [Header("Animation & Model")]
         [SerializeField] private Animator animator;
         [SerializeField] private Transform modelRoot;
         [SerializeField] private float flipSmoothSpeed = 15f;
+
+        [Header("Effects (เอฟเฟกต์ตอนโดนตีและตอนตาย)")]
+        [Tooltip("Particle ควันกระจายเล็กน้อยตอนโดนโจมตี")]
+        [SerializeField] private GameObject hitSmokeEffectPrefab;
+        [SerializeField] private Vector3 hitSmokeOffset = Vector3.zero;
+        [Tooltip("Particle ระเบิดตอนตาย")]
+        [SerializeField] private GameObject defeatEffectPrefab;
+        [SerializeField] private Vector3 defeatEffectOffset = Vector3.zero;
+
+        [Header("Death & Knockback (กระเด็นหมุนตัวก่อนระเบิด)")]
+        [Tooltip("แรงกระเด็นแนวแกน X (ถอยหลัง) และแกน Y (ดีดลอยขึ้น)")]
+        [SerializeField] private Vector2 knockbackForce = new Vector2(6f, 7f);
+        [Tooltip("แรงโน้มถ่วงดึงตัวผึ้งร่วงลงระหว่างหมุนกระเด็น")]
+        [SerializeField] private float fallGravity = -28f;
+        [Tooltip("ความเร็วในการหมุนตัวกลางอากาศ (องศาต่อวินาที)")]
+        [SerializeField] private float spinSpeed = 900f;
+        [Tooltip("ระยะเวลาที่หมุนกระเด็นก่อนจะระเบิดเป็น Particle (วินาที)")]
+        [SerializeField] private float spinDurationBeforeExplode = 0.55f;
 
         [Header("Idle Hover Settings")]
         [SerializeField] private float hoverSpeed = 3f;
@@ -28,6 +49,7 @@ namespace RescueRangers.Enemies
         private Vector3 _startPos;
         private State _currentState = State.Idle;
         private float _facingDirection = 1f;
+        private bool _isDead = false;
 
         private void Start()
         {
@@ -38,6 +60,7 @@ namespace RescueRangers.Enemies
 
         private void Update()
         {
+            if (_isDead || _currentState == State.Defeated) return;
             if (_player == null) return;
 
             float distanceToPlayer = Vector3.Distance(transform.position, _player.position);
@@ -121,16 +144,68 @@ namespace RescueRangers.Enemies
             }
         }
 
-        public void TakeDamage()
+        public void TakeDamage() => TakeDamage(1);
+
+        public void TakeDamage(int damage)
         {
+            if (_isDead) return;
+
+            _isDead = true;
+            _currentState = State.Defeated;
+
+            if (RescueRangers.Audio.AudioManager.Instance != null)
+            {
+                RescueRangers.Audio.AudioManager.Instance.PlayHitEnemy();
+            }
+
+            if (hitSmokeEffectPrefab != null)
+            {
+                Instantiate(hitSmokeEffectPrefab, transform.position + hitSmokeOffset, Quaternion.identity);
+            }
+
+            StopAllCoroutines();
+            StartCoroutine(DieSpinKnockbackRoutine());
+        }
+
+        private IEnumerator DieSpinKnockbackRoutine()
+        {
+            float knockbackDirX = -_facingDirection;
+            if (_player != null)
+            {
+                knockbackDirX = transform.position.x >= _player.position.x ? 1f : -1f;
+            }
+
+            Vector3 velocity = new Vector3(knockbackDirX * knockbackForce.x, knockbackForce.y, 0f);
+            Transform spinTarget = modelRoot != null ? modelRoot : transform;
+
+            float elapsed = 0f;
+            while (elapsed < spinDurationBeforeExplode)
+            {
+                elapsed += Time.deltaTime;
+
+                velocity.y += fallGravity * Time.deltaTime;
+                transform.position += velocity * Time.deltaTime;
+
+                spinTarget.Rotate(Vector3.forward, -knockbackDirX * spinSpeed * Time.deltaTime, Space.World);
+
+                yield return null;
+            }
+
+            if (defeatEffectPrefab != null)
+            {
+                Instantiate(defeatEffectPrefab, transform.position + defeatEffectOffset, Quaternion.identity);
+            }
+
             Destroy(gameObject);
         }
 
         private void OnTriggerEnter(Collider other)
         {
+            if (_isDead) return;
+
             if (other.CompareTag("Player"))
             {
-                var playerHealth = other.GetComponentInParent<Player.PlayerHealth>();
+                var playerHealth = other.GetComponentInParent<PlayerHealth>();
                 if (playerHealth != null)
                 {
                     playerHealth.TakeDamage(1);

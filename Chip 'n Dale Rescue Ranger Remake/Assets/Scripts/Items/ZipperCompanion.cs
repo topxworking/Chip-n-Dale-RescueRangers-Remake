@@ -1,6 +1,10 @@
-using UnityEngine;
 using RescueRangers.Core;
+using RescueRangers.Enemies;
+using RescueRangers.Enemies.Bosses;
 using RescueRangers.Player;
+using System.Collections.Generic;
+using System.Reflection;
+using UnityEngine;
 
 namespace RescueRangers.Items
 {
@@ -51,6 +55,7 @@ namespace RescueRangers.Items
         private static readonly int IsFlyingHash = Animator.StringToHash("IsFlying");
 
         private bool _hasPlayedExpiringBgm;
+        private readonly HashSet<IDamageable> _hitTargets = new HashSet<IDamageable>();
 
         private void Awake()
         {
@@ -73,6 +78,7 @@ namespace RescueRangers.Items
             _spawnTimer = spawnDelay;
             _state = State.Spawning;
             _currentTarget = null;
+            _hitTargets.Clear();
             _spawnBobOrigin = transform.position;
             _lastPosition = transform.position;
             _hasPlayedExpiringBgm = false;
@@ -202,10 +208,7 @@ namespace RescueRangers.Items
 
             foreach (var hit in hits)
             {
-                IDamageable damageable = hit.GetComponent<IDamageable>();
-                if (damageable == null) damageable = hit.GetComponentInParent<IDamageable>();
-
-                if (damageable == null) continue;
+                if (!IsTargetValid(hit, out _)) continue;
 
                 float dist = Vector3.Distance(transform.position, hit.bounds.center);
                 if (dist < nearestDist)
@@ -222,24 +225,65 @@ namespace RescueRangers.Items
 
         private void DoAttack()
         {
-            if (_currentTarget == null) { _state = State.Returning; return; }
+            if (!IsTargetValid(_currentTarget, out IDamageable damageable))
+            {
+                _currentTarget = null;
+                _state = State.Returning;
+                return;
+            }
 
             Vector3 targetCenter = _currentTarget.bounds.center;
             transform.position = Vector3.MoveTowards(transform.position, targetCenter, attackSpeed * Time.deltaTime);
 
             if (Vector3.Distance(transform.position, targetCenter) <= attackHitRadius)
             {
-                IDamageable damageable = _currentTarget.GetComponent<IDamageable>();
-                if (damageable == null) damageable = _currentTarget.GetComponentInParent<IDamageable>();
+                damageable.TakeDamage(attackDamage);
 
-                if (damageable != null)
+                if (_currentTarget.GetComponentInParent<OwlBoss>() == null &&
+                    _currentTarget.GetComponentInParent<Zone0Boss>() == null)
                 {
-                    damageable.TakeDamage(attackDamage);
+                    _hitTargets.Add(damageable);
                 }
 
                 _currentTarget = null;
                 _state = State.Returning;
             }
+        }
+
+        private bool IsTargetValid(Collider target, out IDamageable damageable)
+        {
+            damageable = null;
+            if (target == null || !target.enabled || !target.gameObject.activeInHierarchy)
+                return false;
+
+            damageable = target.GetComponent<IDamageable>();
+            if (damageable == null) damageable = target.GetComponentInParent<IDamageable>();
+            if (damageable == null || _hitTargets.Contains(damageable))
+                return false;
+
+            if (damageable is MonoBehaviour mb)
+            {
+                var type = mb.GetType();
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+                var stateField = type.GetField("_state", flags);
+                if (stateField != null)
+                {
+                    string stateName = stateField.GetValue(mb)?.ToString();
+                    if (stateName == "Defeated" || stateName == "Dead" || stateName == "Dying")
+                        return false;
+                }
+
+                var deadField = type.GetField("_isDead", flags) ?? type.GetField("isDead", flags);
+                if (deadField != null && deadField.FieldType == typeof(bool) && (bool)deadField.GetValue(mb))
+                    return false;
+
+                var hpField = type.GetField("_currentHealth", flags) ?? type.GetField("currentHealth", flags);
+                if (hpField != null && hpField.FieldType == typeof(int) && (int)hpField.GetValue(mb) <= 0)
+                    return false;
+            }
+
+            return true;
         }
 
         private void DoReturn()

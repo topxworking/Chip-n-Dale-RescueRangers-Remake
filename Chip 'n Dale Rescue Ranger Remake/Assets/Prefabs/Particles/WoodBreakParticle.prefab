@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 8074161425269791545}
   - component: {fileID: 2655894536738721047}
   - component: {fileID: 7951757835462838462}
-  m_Layer: 0
+  m_Layer: 19
   m_Name: WoodBreakParticle
   m_TagString: Untagged
   m_Icon: {fileID: 0}

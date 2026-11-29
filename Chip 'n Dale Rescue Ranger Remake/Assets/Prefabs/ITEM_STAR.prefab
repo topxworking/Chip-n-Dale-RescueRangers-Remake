@@ -1,0 +1,117 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &4985171731252411810
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -1.7219012
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.018981326
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 4.1802173
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      propertyPath: m_Name
+      value: ITEM_STAR
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      propertyPath: m_Layer
+      value: 16
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7606508535820501595}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2228048600805179478}
+  m_SourcePrefab: {fileID: 100100000, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+--- !u!1 &5327629265575035123 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 84dafabcecf9b6a4ebb3c3da920b7b76, type: 3}
+  m_PrefabInstance: {fileID: 4985171731252411810}
+  m_PrefabAsset: {fileID: 0}
+--- !u!65 &7606508535820501595
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5327629265575035123}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 100, y: 100, z: 50}
+  m_Center: {x: 0.0000038146973, y: 50.97963, z: 0}
+--- !u!114 &2228048600805179478
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5327629265575035123}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 978b01a413f97c4499663997d546cab1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RescueRangers.Interactables.Collectible
+  itemType: 1
+  amount: 1
+  collectEffectPrefab: {fileID: 4552541555376881961, guid: 461e35a0c2b08ce419dd31cfc0731a5d, type: 3}
+  bobHeight: 0.2
+  bobSpeed: 2
+  rotateSpeed: 90

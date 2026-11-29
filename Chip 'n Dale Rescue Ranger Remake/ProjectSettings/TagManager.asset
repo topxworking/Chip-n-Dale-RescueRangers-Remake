@@ -26,10 +26,10 @@ TagManager:
   - Star
   - Flower
   - Environment
-  - 
-  - 
-  - 
-  - 
+  - Leave
+  - CameraBlock
+  - Occluder
+  - Foreground
   - 
   - 
   - 

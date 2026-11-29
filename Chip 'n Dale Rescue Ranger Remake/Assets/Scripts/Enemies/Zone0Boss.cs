@@ -11,17 +11,29 @@ namespace RescueRangers.Enemies.Bosses
         [Header("Boss Stats")]
         [SerializeField] private int maxHealth = 5;
         [SerializeField] private GameObject explosionPrefab;
+        [Tooltip("เลื่อนตำแหน่ง VFX มาด้านหน้ากล้อง (ค่าติดลบ = เข้าใกล้กล้องมากขึ้น ป้องกันฉากหลังบัง)")]
+        [SerializeField] private float vfxZOffset = -1.5f;
+        [Tooltip("ระยะห่างแนวตั้งระหว่างจุดระเบิด บน - กลาง - ล่าง")]
+        [SerializeField] private float explosionVerticalSpacing = 1.5f;
+        [Tooltip("ระยะเวลาหน่วงระหว่างระเบิดแต่ละจุด (วินาที)")]
+        [SerializeField] private float explosionStepDelay = 0.15f;
 
         [Header("Activation (ระบบตื่น)")]
         [Tooltip("ระยะห่างที่จะทำให้บอสเริ่มโจมตี")]
         [SerializeField] private float activationDistance = 12f;
+        [Tooltip("เพลง BGM ตอนสู้กับบอส (ปล่อยว่างไว้หากใช้เพลงเดิมของด่าน)")]
+        [SerializeField] private AudioClip bossBgmClip;
 
         [Header("I-Frames & Visuals (อมตะ & กระพริบ)")]
         [SerializeField] private float invulnerabilityDuration = 1.5f;
         [SerializeField] private Renderer[] bossRenderers;
 
-        [Header("Lightning Attack (แยกจุดยิงซ้าย/ขวาชัดเจน)")]
+        [Header("Lightning Attack & Charge VFX")]
         [SerializeField] private LightningProjectile lightningPrefab;
+        [Tooltip("Prefab เอฟเฟกต์ชาร์จพลังก่อนยิง (BossCharge_VFX)")]
+        [SerializeField] private GameObject chargeEffectPrefab;
+        [Tooltip("ระยะเวลาชาร์จพลังก่อนปล่อยสายฟ้า (วินาที)")]
+        [SerializeField] private float chargeDuration = 0.6f;
         [SerializeField] private Transform[] leftShootPoints;
         [SerializeField] private Transform[] rightShootPoints;
         [SerializeField] private float attackInterval = 2.5f;
@@ -34,6 +46,8 @@ namespace RescueRangers.Enemies.Bosses
         [SerializeField] private float handOpenDuration = 0.5f;
 
         [Header("Defeat & Scene Transition")]
+        [Tooltip("เพลงที่จะเล่นตอนบอสตาย (ระบบจะรอจนเพลงเล่นจบก่อนเปลี่ยนฉาก)")]
+        [SerializeField] private AudioClip defeatMusic;
         [SerializeField] private Image fadeOverlayImage;
         [SerializeField] private float fadeDuration = 1.5f;
         [SerializeField] private float delayBeforeFade = 1.0f;
@@ -70,6 +84,11 @@ namespace RescueRangers.Enemies.Bosses
                 if (Vector3.Distance(transform.position, _playerTarget.position) <= activationDistance)
                 {
                     _isActivated = true;
+
+                    if (bossBgmClip != null && RescueRangers.Audio.AudioManager.Instance != null)
+                    {
+                        RescueRangers.Audio.AudioManager.Instance.SetSceneBGM(bossBgmClip);
+                    }
                 }
                 else
                 {
@@ -91,19 +110,34 @@ namespace RescueRangers.Enemies.Bosses
 
             SetHandState(false, false);
 
-            yield return new WaitForSeconds(0.2f);
+            Transform leftPoint = (leftShootPoints != null && leftShootPoints.Length > 0)
+                ? leftShootPoints[Random.Range(0, leftShootPoints.Length)]
+                : null;
 
-            if (leftShootPoints != null && leftShootPoints.Length > 0)
+            Transform rightPoint = (rightShootPoints != null && rightShootPoints.Length > 0)
+                ? rightShootPoints[Random.Range(0, rightShootPoints.Length)]
+                : null;
+
+            if (chargeEffectPrefab != null)
             {
-                Transform leftPoint = leftShootPoints[Random.Range(0, leftShootPoints.Length)];
+                Vector3 zShift = new Vector3(0f, 0f, vfxZOffset);
+                if (leftPoint != null) Instantiate(chargeEffectPrefab, leftPoint.position + zShift, Quaternion.identity);
+                if (rightPoint != null) Instantiate(chargeEffectPrefab, rightPoint.position + zShift, Quaternion.identity);
+            }
+
+            yield return new WaitForSeconds(chargeDuration);
+
+            if (_isDefeated || _playerTarget == null) yield break;
+
+            if (leftPoint != null)
+            {
                 Vector3 dirToPlayerLeft = _playerTarget.position - leftPoint.position;
                 LightningProjectile leftLightning = Instantiate(lightningPrefab, leftPoint.position, Quaternion.identity);
                 leftLightning.Fire(dirToPlayerLeft);
             }
 
-            if (rightShootPoints != null && rightShootPoints.Length > 0)
+            if (rightPoint != null)
             {
-                Transform rightPoint = rightShootPoints[Random.Range(0, rightShootPoints.Length)];
                 Vector3 dirToPlayerRight = _playerTarget.position - rightPoint.position;
                 LightningProjectile rightLightning = Instantiate(lightningPrefab, rightPoint.position, Quaternion.identity);
                 rightLightning.Fire(dirToPlayerRight);
@@ -126,6 +160,11 @@ namespace RescueRangers.Enemies.Bosses
         public void TakeDamage(int amount)
         {
             if (_isDefeated || _isInvulnerable) return;
+
+            if (RescueRangers.Audio.AudioManager.Instance != null)
+            {
+                RescueRangers.Audio.AudioManager.Instance.PlayHitEnemy();
+            }
 
             _currentHealth -= amount;
             Debug.Log($"HP {_currentHealth}/5");
@@ -155,20 +194,81 @@ namespace RescueRangers.Enemies.Bosses
         private void Defeat()
         {
             _isDefeated = true;
-            SetHandState(true, true);
-            if (explosionPrefab != null) Instantiate(explosionPrefab, transform.position, Quaternion.identity);
+            StopAllCoroutines();
 
-            foreach (var r in bossRenderers)
+            PlayerController pc = FindFirstObjectByType<PlayerController>();
+            if (pc != null)
             {
-                if (r != null) r.enabled = false;
+                pc.CanMove = false;
             }
+
+            LightningProjectile[] activeLightnings = FindObjectsByType<LightningProjectile>(FindObjectsSortMode.None);
+            foreach (var lightning in activeLightnings)
+            {
+                if (lightning != null) Destroy(lightning.gameObject);
+            }
+
+            SetHandState(true, true);
 
             StartCoroutine(DefeatSequenceRoutine());
         }
 
         private IEnumerator DefeatSequenceRoutine()
         {
-            yield return new WaitForSeconds(delayBeforeFade);
+            AudioSource[] allAudioSources = FindObjectsByType<AudioSource>(FindObjectsSortMode.None);
+            foreach (var audio in allAudioSources)
+            {
+                if (audio.loop && audio.isPlaying)
+                {
+                    audio.Stop();
+                }
+            }
+
+            float remainingMusicTime = delayBeforeFade;
+            if (defeatMusic != null)
+            {
+                AudioSource musicSource = gameObject.AddComponent<AudioSource>();
+                musicSource.clip = defeatMusic;
+                musicSource.loop = false;
+                musicSource.Play();
+                remainingMusicTime = defeatMusic.length;
+            }
+
+            float[] yOffsets = { -explosionVerticalSpacing, 0f, explosionVerticalSpacing };
+            var cam = Camera.main != null ? Camera.main.GetComponent<RescueRangers.CameraSystem.GameCameraController>() : null;
+
+            for (int i = 0; i < yOffsets.Length; i++)
+            {
+                if (explosionPrefab != null)
+                {
+                    Vector3 spawnPos = transform.position + new Vector3(0f, yOffsets[i], vfxZOffset);
+                    Instantiate(explosionPrefab, spawnPos, Quaternion.identity);
+                }
+
+                if (cam != null)
+                {
+                    cam.AddShake(0.35f, 0.3f);
+                }
+
+                if (i == yOffsets.Length - 1)
+                {
+                    foreach (var r in bossRenderers)
+                    {
+                        if (r != null) r.enabled = false;
+                    }
+                }
+
+                if (i < yOffsets.Length - 1 && explosionStepDelay > 0f)
+                {
+                    yield return new WaitForSeconds(explosionStepDelay);
+                    remainingMusicTime -= explosionStepDelay;
+                }
+            }
+
+            if (remainingMusicTime > 0f)
+            {
+                yield return new WaitForSeconds(remainingMusicTime);
+            }
 
             if (fadeOverlayImage != null)
             {
@@ -191,6 +291,8 @@ namespace RescueRangers.Enemies.Bosses
                 yield return new WaitForSeconds(fadeDuration);
             }
 
+            PlayerHealth.HasCheckpoint = false;
+
             SceneManager.LoadScene(mainMenuSceneName);
         }
 
@@ -198,6 +300,12 @@ namespace RescueRangers.Enemies.Bosses
         {
             Gizmos.color = Color.yellow;
             Gizmos.DrawWireSphere(transform.position, activationDistance);
+
+            Gizmos.color = new Color(1f, 0.4f, 0f);
+            Vector3 basePos = transform.position + new Vector3(0f, 0f, vfxZOffset);
+            Gizmos.DrawWireSphere(basePos + Vector3.up * explosionVerticalSpacing, 0.4f);
+            Gizmos.DrawWireSphere(basePos, 0.4f);
+            Gizmos.DrawWireSphere(basePos + Vector3.down * explosionVerticalSpacing, 0.4f);
         }
     }
 }

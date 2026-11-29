@@ -496,7 +496,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -700, y: -171}
+  m_AnchoredPosition: {x: -700, y: -101.52}
   m_SizeDelta: {x: 642.9, y: 900}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &269694976
@@ -527,7 +527,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 14dc3603e23782e43999a09b8151f013, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2d5501a3cde95a14f91bd4390a85962c, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -870,6 +870,53 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 841164257}
   m_CullTransparentMesh: 1
+--- !u!1 &956502294
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 956502296}
+  - component: {fileID: 956502295}
+  m_Layer: 0
+  m_Name: SceneBGM
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &956502295
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 956502294}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c656b5bbaa3c9cd4abd5f96e631ac885, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RescueRangers.Audio.SceneBGM
+  bgmClip: {fileID: 8300000, guid: e0b18dc03a4ca5d409a3fa1ee5ef837c, type: 3}
+  volume: 0.5
+  loop: 1
+--- !u!4 &956502296
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 956502294}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &965406418
 GameObject:
   m_ObjectHideFlags: 0
@@ -956,6 +1003,8 @@ GameObject:
   - component: {fileID: 1527519298}
   - component: {fileID: 1527519297}
   - component: {fileID: 1527519296}
+  - component: {fileID: 1527519300}
+  - component: {fileID: 1527519299}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -1037,6 +1086,147 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!82 &1527519299
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1527519295}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 1
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!114 &1527519300
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1527519295}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 0
+  m_Antialiasing: 0
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
 --- !u!1 &1596900293
 GameObject:
   m_ObjectHideFlags: 0
@@ -1074,65 +1264,80 @@ MonoBehaviour:
   rightNameText: {fileID: 406200449}
   leftPortrait: {fileID: 269694977}
   rightPortrait: {fileID: 1960959522}
+  typingAudioSource: {fileID: 1527519299}
+  typingSound: {fileID: 8300000, guid: 5c99c3cc76d2301408c37549396fe5e9, type: 3}
+  typingVolume: 0.5
+  loopTypingSound: 1
   typingSpeed: 0.05
   activeColor: {r: 1, g: 1, b: 1, a: 1}
   inactiveColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   dialogLines:
   - speakerName: CHIP
     message: "OK, GANG, WE HAVE A NEW ASSIGNMENT. \nOUR CUTE LITTLE NEIGHBOR, MANDY,"
-    leftCharacterSprite: {fileID: 21300000, guid: 14dc3603e23782e43999a09b8151f013, type: 3}
-    rightCharacterSprite: {fileID: 21300000, guid: d7cdf28d56f4ec845855551fed916131, type: 3}
+    leftCharacterSprite: {fileID: 21300000, guid: 2d5501a3cde95a14f91bd4390a85962c, type: 3}
+    rightCharacterSprite: {fileID: 21300000, guid: 1ec530efcb5ee7a4988bcff04d3f1baf, type: 3}
     isSpeakingLeft: 1
+    customTypingSound: {fileID: 0}
   - speakerName: CHIP
     message: HAS LOST HER KITTEN. I SAY THIS IS A JOB FOR
-    leftCharacterSprite: {fileID: 21300000, guid: 14dc3603e23782e43999a09b8151f013, type: 3}
-    rightCharacterSprite: {fileID: 21300000, guid: d7cdf28d56f4ec845855551fed916131, type: 3}
+    leftCharacterSprite: {fileID: 21300000, guid: 2d5501a3cde95a14f91bd4390a85962c, type: 3}
+    rightCharacterSprite: {fileID: 21300000, guid: 1ec530efcb5ee7a4988bcff04d3f1baf, type: 3}
     isSpeakingLeft: 1
+    customTypingSound: {fileID: 0}
   - speakerName: CHIP
     message: THE RESCUE RANGERS!
-    leftCharacterSprite: {fileID: 21300000, guid: 14dc3603e23782e43999a09b8151f013, type: 3}
-    rightCharacterSprite: {fileID: 21300000, guid: d7cdf28d56f4ec845855551fed916131, type: 3}
+    leftCharacterSprite: {fileID: 21300000, guid: 2d5501a3cde95a14f91bd4390a85962c, type: 3}
+    rightCharacterSprite: {fileID: 21300000, guid: 1ec530efcb5ee7a4988bcff04d3f1baf, type: 3}
     isSpeakingLeft: 1
+    customTypingSound: {fileID: 0}
   - speakerName: GADGET
     message: I'LL GO ON AHEAD, CHIP, AND SCATTER SOME THINGS OF MINE THAT MIGHT HELP
-    leftCharacterSprite: {fileID: 21300000, guid: 14dc3603e23782e43999a09b8151f013, type: 3}
-    rightCharacterSprite: {fileID: 21300000, guid: d7cdf28d56f4ec845855551fed916131, type: 3}
+    leftCharacterSprite: {fileID: 21300000, guid: 2d5501a3cde95a14f91bd4390a85962c, type: 3}
+    rightCharacterSprite: {fileID: 21300000, guid: 1ec530efcb5ee7a4988bcff04d3f1baf, type: 3}
     isSpeakingLeft: 0
+    customTypingSound: {fileID: 0}
   - speakerName: GADGET
     message: WHILE WE SEARCH THE CITY.
-    leftCharacterSprite: {fileID: 21300000, guid: 14dc3603e23782e43999a09b8151f013, type: 3}
-    rightCharacterSprite: {fileID: 21300000, guid: d7cdf28d56f4ec845855551fed916131, type: 3}
+    leftCharacterSprite: {fileID: 21300000, guid: 2d5501a3cde95a14f91bd4390a85962c, type: 3}
+    rightCharacterSprite: {fileID: 21300000, guid: 1ec530efcb5ee7a4988bcff04d3f1baf, type: 3}
     isSpeakingLeft: 0
+    customTypingSound: {fileID: 0}
   - speakerName: CHIP
     message: 'GOOD IDEA, GADGET! THAT''S THE SPIRIT. DALE, YOU AND I CAN '
-    leftCharacterSprite: {fileID: 21300000, guid: 14dc3603e23782e43999a09b8151f013, type: 3}
-    rightCharacterSprite: {fileID: 21300000, guid: d7cdf28d56f4ec845855551fed916131, type: 3}
+    leftCharacterSprite: {fileID: 21300000, guid: 2d5501a3cde95a14f91bd4390a85962c, type: 3}
+    rightCharacterSprite: {fileID: 21300000, guid: 1ec530efcb5ee7a4988bcff04d3f1baf, type: 3}
     isSpeakingLeft: 1
+    customTypingSound: {fileID: 0}
   - speakerName: CHIP
     message: START ON THE TRAIL. MONTY, WHY DON'T YOU AND ZIPPER TRACK DOWN
-    leftCharacterSprite: {fileID: 21300000, guid: 14dc3603e23782e43999a09b8151f013, type: 3}
-    rightCharacterSprite: {fileID: 21300000, guid: d7cdf28d56f4ec845855551fed916131, type: 3}
+    leftCharacterSprite: {fileID: 21300000, guid: 2d5501a3cde95a14f91bd4390a85962c, type: 3}
+    rightCharacterSprite: {fileID: 21300000, guid: 1ec530efcb5ee7a4988bcff04d3f1baf, type: 3}
     isSpeakingLeft: 1
+    customTypingSound: {fileID: 0}
   - speakerName: CHIP
     message: ONE OF THOSE STRANGE MECHANICAL DOGS WE'VE BEEN SEEING IN THE
-    leftCharacterSprite: {fileID: 21300000, guid: 14dc3603e23782e43999a09b8151f013, type: 3}
-    rightCharacterSprite: {fileID: 21300000, guid: d7cdf28d56f4ec845855551fed916131, type: 3}
+    leftCharacterSprite: {fileID: 21300000, guid: 2d5501a3cde95a14f91bd4390a85962c, type: 3}
+    rightCharacterSprite: {fileID: 21300000, guid: 1ec530efcb5ee7a4988bcff04d3f1baf, type: 3}
     isSpeakingLeft: 1
+    customTypingSound: {fileID: 0}
   - speakerName: CHIP
     message: PARK LATELY?
-    leftCharacterSprite: {fileID: 21300000, guid: 14dc3603e23782e43999a09b8151f013, type: 3}
-    rightCharacterSprite: {fileID: 21300000, guid: d7cdf28d56f4ec845855551fed916131, type: 3}
+    leftCharacterSprite: {fileID: 21300000, guid: 2d5501a3cde95a14f91bd4390a85962c, type: 3}
+    rightCharacterSprite: {fileID: 21300000, guid: 1ec530efcb5ee7a4988bcff04d3f1baf, type: 3}
     isSpeakingLeft: 1
+    customTypingSound: {fileID: 0}
   - speakerName: MONTY
     message: MECHANICAL DOGS??!! UH-- PIECE O' CAKE, CHIP! WE'LL GET RIGHT ON IT.
-    leftCharacterSprite: {fileID: 21300000, guid: 14dc3603e23782e43999a09b8151f013, type: 3}
-    rightCharacterSprite: {fileID: 21300000, guid: d7cdf28d56f4ec845855551fed916131, type: 3}
+    leftCharacterSprite: {fileID: 21300000, guid: 2d5501a3cde95a14f91bd4390a85962c, type: 3}
+    rightCharacterSprite: {fileID: 21300000, guid: 9d2aba58d85ea234fa1ec1ad6d14903e, type: 3}
     isSpeakingLeft: 0
+    customTypingSound: {fileID: 0}
   - speakerName: MONTY
     message: YOU CAN DEPEND ON US!
-    leftCharacterSprite: {fileID: 21300000, guid: 14dc3603e23782e43999a09b8151f013, type: 3}
-    rightCharacterSprite: {fileID: 21300000, guid: d7cdf28d56f4ec845855551fed916131, type: 3}
+    leftCharacterSprite: {fileID: 21300000, guid: 2d5501a3cde95a14f91bd4390a85962c, type: 3}
+    rightCharacterSprite: {fileID: 21300000, guid: 9d2aba58d85ea234fa1ec1ad6d14903e, type: 3}
     isSpeakingLeft: 0
+    customTypingSound: {fileID: 0}
   nextSceneName: Zone0
   fadeOverlay: {fileID: 644125133}
   fadeDuration: 1
@@ -1229,6 +1434,62 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: -350}
   m_SizeDelta: {x: 1118, y: 368}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &1756947223
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1756947225}
+  - component: {fileID: 1756947224}
+  m_Layer: 0
+  m_Name: DebugCheatManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1756947224
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1756947223}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e05395fdf8473d4093c4bb55df85bfe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RescueRangers.Core.DebugCheatManager
+  toggleMenuKey: 94
+  startMenuOpen: 0
+  speedMultiplier: 2
+  speedStep: 0.5
+  sceneWarpPoints: []
+  targetScenes:
+  - MainMenu
+  - ZoneClear0
+  - Zone0
+  - ZoneA
+  - Cutscene_01
+  - Cutscene_02
+--- !u!4 &1756947225
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1756947223}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1841159874
 GameObject:
   m_ObjectHideFlags: 0
@@ -1506,7 +1767,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 650, y: -171}
+  m_AnchoredPosition: {x: 700, y: -101.52}
   m_SizeDelta: {x: 642.9, y: 900}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1960959521
@@ -1537,7 +1798,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: d7cdf28d56f4ec845855551fed916131, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 1ec530efcb5ee7a4988bcff04d3f1baf, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1632,3 +1893,5 @@ SceneRoots:
   - {fileID: 1841159875}
   - {fileID: 61819934}
   - {fileID: 1596900295}
+  - {fileID: 956502296}
+  - {fileID: 1756947225}

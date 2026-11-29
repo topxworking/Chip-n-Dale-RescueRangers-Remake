@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using RescueRangers.Player;
 using RescueRangers.Core;
@@ -14,6 +15,22 @@ namespace RescueRangers.Enemies
         [SerializeField] private Transform modelRoot;
         [SerializeField] private bool startFacingRight = false;
         [SerializeField] private float flipSmoothSpeed = 15f;
+        [Tooltip("ชื่อ Parameter ใน Animator สำหรับเล่นท่าตาย (รองรับทั้งแบบ Trigger และ Bool)")]
+        [SerializeField] private string deathAnimParam = "Die";
+
+        [Header("Effects")]
+        [Tooltip("Particle ควันกระจายเล็กน้อยตอนโดนดาเมจ")]
+        [SerializeField] private GameObject hitSmokeEffectPrefab;
+        [SerializeField] private Vector3 hitSmokeOffset = new Vector3(0f, 0.5f, 0f);
+        [Tooltip("Particle ระเบิดตอนตาย")]
+        [SerializeField] private GameObject defeatEffectPrefab;
+        [SerializeField] private Vector3 defeatEffectOffset = new Vector3(0f, 0.3f, 0f);
+
+        [Header("Death & Knockback (กระเด็นและเล่นท่าตายก่อนระเบิด)")]
+        [Tooltip("แรงกระเด็นแนวแกน X (ถอยหลัง) และแกน Y (ลอยขึ้น)")]
+        [SerializeField] private Vector2 knockbackForce = new Vector2(6f, 8f);
+        [Tooltip("ระยะเวลาที่นอนเล่นท่าตายอยู่บนพื้นหลังตกถึงพื้นแล้ว ก่อนจะระเบิด")]
+        [SerializeField] private float restOnGroundDuration = 0.4f;
 
         [Header("Activation (ระบบตื่น)")]
         [SerializeField] private float activationRadius = 8f;
@@ -45,6 +62,8 @@ namespace RescueRangers.Enemies
 
         [Header("Contact Damage")]
         [SerializeField] private float contactRadius = 0.6f;
+        [Tooltip("ปรับตำแหน่งจุดเช็กชนทำดาเมจ (ค่า Y = 0.5 จะอยู่กลางลำตัวพอดี)")]
+        [SerializeField] private Vector3 contactOffset = new Vector3(0f, 0.5f, 0f);
         [SerializeField] private int contactDamage = 1;
         [SerializeField] private float contactDamageInterval = 1f;
 
@@ -52,6 +71,7 @@ namespace RescueRangers.Enemies
         private Vector3 _velocity;
         private int _facingDirection;
         private bool _hasBeenActivated = false;
+        private bool _isDead = false;
         private float _contactTimer;
         private bool _isGrounded;
         private Vector3 _startPosition;
@@ -75,6 +95,8 @@ namespace RescueRangers.Enemies
 
         private void Update()
         {
+            if (_isDead) return;
+
             ApplyGroundAndGravity();
 
             if (!_hasBeenActivated)
@@ -121,7 +143,7 @@ namespace RescueRangers.Enemies
 
             if (_isGrounded)
             {
-                if (_hasBeenActivated && movementStyle == MovementStyle.ContinuousBouncing)
+                if (!_isDead && _hasBeenActivated && movementStyle == MovementStyle.ContinuousBouncing)
                 {
                     _velocity.y = jumpForce;
                     _isGrounded = false;
@@ -177,9 +199,9 @@ namespace RescueRangers.Enemies
 
         private void CheckContactDamage()
         {
-            if (_contactTimer > 0f) return;
+            if (_isDead || _contactTimer > 0f) return;
 
-            Collider[] hits = Physics.OverlapSphere(transform.position, contactRadius, playerMask);
+            Collider[] hits = Physics.OverlapSphere(GetContactCenter(), contactRadius, playerMask);
             foreach (var hit in hits)
             {
                 PlayerHealth playerHealth = hit.GetComponentInParent<PlayerHealth>();
@@ -189,6 +211,12 @@ namespace RescueRangers.Enemies
                 _contactTimer = contactDamageInterval;
                 break;
             }
+        }
+
+        private Vector3 GetContactCenter()
+        {
+            int dir = Application.isPlaying ? _facingDirection : (startFacingRight ? 1 : -1);
+            return transform.position + new Vector3(contactOffset.x * dir, contactOffset.y, contactOffset.z);
         }
 
         private void UpdateFacing()
@@ -215,16 +243,92 @@ namespace RescueRangers.Enemies
 
         public void TakeDamage(int damage)
         {
+            if (_isDead) return;
+
             if (RescueRangers.Audio.AudioManager.Instance != null)
             {
                 RescueRangers.Audio.AudioManager.Instance.PlayHitEnemy();
             }
 
+            if (hitSmokeEffectPrefab != null)
+            {
+                Instantiate(hitSmokeEffectPrefab, transform.position + hitSmokeOffset, Quaternion.identity);
+            }
+
+            _isDead = true;
+            StopAllCoroutines();
+            StartCoroutine(DieKnockbackRoutine());
+        }
+
+        private IEnumerator DieKnockbackRoutine()
+        {
+            if (animator != null)
+            {
+                animator.SetFloat(SpeedHash, 0f);
+                PlayDeathAnimation();
+            }
+
+            float knockbackDirX = -_facingDirection;
+            PlayerController player = FindFirstObjectByType<PlayerController>();
+            if (player != null)
+            {
+                knockbackDirX = transform.position.x >= player.transform.position.x ? 1f : -1f;
+            }
+
+            _velocity.y = knockbackForce.y;
+            _isGrounded = false;
+
+            float elapsed = 0f;
+            float maxAirTime = 2.5f;
+
+            while (elapsed < maxAirTime)
+            {
+                elapsed += Time.deltaTime;
+
+                transform.position += Vector3.right * knockbackDirX * knockbackForce.x * Time.deltaTime;
+                ApplyGroundAndGravity();
+
+                if (elapsed > 0.1f && _isGrounded)
+                {
+                    break;
+                }
+
+                yield return null;
+            }
+
+            if (restOnGroundDuration > 0f)
+            {
+                yield return new WaitForSeconds(restOnGroundDuration);
+            }
+
+            if (defeatEffectPrefab != null)
+            {
+                Instantiate(defeatEffectPrefab, transform.position + defeatEffectOffset, Quaternion.identity);
+            }
+
             Destroy(gameObject);
+        }
+
+        private void PlayDeathAnimation()
+        {
+            if (animator == null || string.IsNullOrEmpty(deathAnimParam)) return;
+
+            foreach (var param in animator.parameters)
+            {
+                if (param.name != deathAnimParam) continue;
+
+                if (param.type == AnimatorControllerParameterType.Trigger)
+                    animator.SetTrigger(deathAnimParam);
+                else if (param.type == AnimatorControllerParameterType.Bool)
+                    animator.SetBool(deathAnimParam, true);
+                break;
+            }
         }
 
         private void OnTriggerEnter(Collider other)
         {
+            if (_isDead) return;
+
             if (_hasBeenActivated && canJumpOnTrigger && movementStyle == MovementStyle.Walk && _isGrounded && other.CompareTag("EnemyJumpTrigger"))
             {
                 _velocity.y = triggerJumpForce;
@@ -238,7 +342,7 @@ namespace RescueRangers.Enemies
             Gizmos.DrawWireSphere(transform.position, activationRadius);
 
             Gizmos.color = Color.magenta;
-            Gizmos.DrawWireSphere(transform.position, contactRadius);
+            Gizmos.DrawWireSphere(GetContactCenter(), contactRadius);
 
             Gizmos.color = Color.green;
             Vector3 origin = transform.position + (Vector3.up * raycastOriginOffset);

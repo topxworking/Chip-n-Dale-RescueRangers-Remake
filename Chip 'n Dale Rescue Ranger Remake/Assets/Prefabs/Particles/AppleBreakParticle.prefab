@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 8074161425269791545}
   - component: {fileID: 2655894536738721047}
   - component: {fileID: 7951757835462838462}
-  m_Layer: 0
+  m_Layer: 19
   m_Name: AppleBreakParticle
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -287,8 +287,8 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.5
-      minScalar: 0.3
+      scalar: 0.8
+      minScalar: 0.4
       maxCurve:
         serializedVersion: 2
         m_Curve:

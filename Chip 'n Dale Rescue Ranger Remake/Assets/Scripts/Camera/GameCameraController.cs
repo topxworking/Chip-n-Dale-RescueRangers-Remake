@@ -49,6 +49,10 @@ namespace RescueRangers.CameraSystem
 
         private float _baseMinX, _baseMaxX, _baseMinY, _baseMaxY;
 
+        private bool _isTransitioningZone = false;
+        private float _zoneTransitionSpeed = 5f;
+        private Vector3 _transitionVelocity;
+
         private Vector3 _shakeOffset;
         private float _shakeTimer;
         private float _currentShakeMagnitude;
@@ -198,20 +202,34 @@ namespace RescueRangers.CameraSystem
                 if (_velY < 0f) _velY = 0f;
             }
 
-            Vector3 finalPos = new Vector3(newX, newY, target.position.z + distanceZ);
+            Vector3 desiredPos = new Vector3(newX, newY, target.position.z + distanceZ);
 
             if (useBounds)
             {
-                finalPos.x = Mathf.Clamp(finalPos.x, minX, maxX);
-                finalPos.y = Mathf.Clamp(finalPos.y, minY, maxY);
+                desiredPos.x = Mathf.Clamp(desiredPos.x, minX, maxX);
+                desiredPos.y = Mathf.Clamp(desiredPos.y, minY, maxY);
 
-                if (finalPos.y >= maxY && _velY > 0f)
+                if (desiredPos.y >= maxY && _velY > 0f)
                 {
                     _velY = 0f;
                 }
             }
 
-            transform.position = finalPos + _shakeOffset;
+            if (_isTransitioningZone)
+            {
+                float smoothTime = 1f / Mathf.Max(0.1f, _zoneTransitionSpeed);
+                transform.position = Vector3.SmoothDamp(transform.position, desiredPos + _shakeOffset, ref _transitionVelocity, smoothTime);
+
+                if (Vector3.Distance(transform.position, desiredPos + _shakeOffset) < 0.05f)
+                {
+                    transform.position = desiredPos + _shakeOffset;
+                    _isTransitioningZone = false;
+                }
+            }
+            else
+            {
+                transform.position = desiredPos + _shakeOffset;
+            }
         }
 
         public void ApplyZoneSettings(CameraZone zone)
@@ -264,6 +282,17 @@ namespace RescueRangers.CameraSystem
             if (minX > maxX) minX = maxX;
             if (minY > maxY) minY = maxY;
 
+            if (zone.smoothTransition)
+            {
+                _isTransitioningZone = true;
+                _zoneTransitionSpeed = zone.transitionSpeed;
+                _transitionVelocity = Vector3.zero;
+            }
+            else
+            {
+                _isTransitioningZone = false;
+            }
+
             _velX = 0f;
             _velY = 0f;
             _velLookAhead = 0f;
@@ -295,6 +324,7 @@ namespace RescueRangers.CameraSystem
             _velX = 0f;
             _velY = 0f;
             _velLookAhead = 0f;
+            _isTransitioningZone = false;
 
             Vector3 finalPos = new Vector3(newX, newY, target.position.z + distanceZ);
 
@@ -305,6 +335,48 @@ namespace RescueRangers.CameraSystem
             }
 
             transform.position = finalPos;
+        }
+
+        public void SnapToWarpTarget()
+        {
+            if (target == null) return;
+
+            minX = _baseMinX;
+            maxX = _baseMaxX;
+            minY = _baseMinY;
+            maxY = _baseMaxY;
+            preventScrollLeft = false;
+            preventScrollRight = false;
+            preventScrollDown = false;
+
+            if (currentMode == CameraScrollMode.Horizontal)
+            {
+                lockedY = target.position.y;
+            }
+            else if (currentMode == CameraScrollMode.Vertical)
+            {
+                lockedX = target.position.x;
+            }
+            else if (currentMode == CameraScrollMode.Locked)
+            {
+                lockedX = target.position.x;
+                lockedY = target.position.y;
+            }
+
+            SnapToTarget();
+
+            Collider[] overlaps = Physics.OverlapSphere(target.position, 0.5f, ~0, QueryTriggerInteraction.Collide);
+            foreach (var col in overlaps)
+            {
+                CameraZone zone = col.GetComponent<CameraZone>();
+                if (zone != null)
+                {
+                    ApplyZoneSettings(zone);
+                    _isTransitioningZone = false;
+                    SnapToTarget();
+                    break;
+                }
+            }
         }
     }
 }

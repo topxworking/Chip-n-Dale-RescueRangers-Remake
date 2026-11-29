@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 5253737360420803902}
   - component: {fileID: 8413382384220837077}
   - component: {fileID: 6005703625638566288}
-  m_Layer: 0
+  m_Layer: 16
   m_Name: BossLightningSpark
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -223,7 +223,7 @@ ParticleSystem:
       serializedVersion: 2
       minMaxState: 0
       minColor: {r: 1, g: 1, b: 1, a: 1}
-      maxColor: {r: 1, g: 1, b: 1, a: 1}
+      maxColor: {r: 1, g: 0.9176218, b: 0, a: 1}
       maxGradient:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 1}
@@ -4840,7 +4840,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 4
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 0a6ac12edbb9ec44aa8e7b83a4722fa1, type: 2}
+  - {fileID: 2100000, guid: 58257fee0a7690a45a7dfdba2e391515, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

@@ -16,10 +16,14 @@ namespace RescueRangers.Interactables
         [Header("Heavy Physics")]
         [Tooltip("แรงโน้มถ่วงพิเศษที่ดึงให้กล่องตกเร็วขึ้น (ความรู้สึกหนัก)")]
         [SerializeField] private float extraGravity = 30f;
+        [Tooltip("ความเร็วขั้นต่ำที่กล่องยังสามารถชนทำดาเมจศัตรูได้ (ต่ำกว่านี้ถือว่ากล่องหยุดนิ่งแล้ว)")]
+        [SerializeField] private float minDamageSpeed = 1.5f;
 
         [Header("Collision Layers")]
         [Tooltip("เลเยอร์ของพื้น One Way Platform (ให้กล่องทะลุขึ้นไปได้)")]
         [SerializeField] private LayerMask oneWayPlatformMask;
+        [Tooltip("เลเยอร์ของศัตรู (เช่น Enemy) สำหรับตรวจจับการชนทำดาเมจ")]
+        [SerializeField] private LayerMask enemyMask;
 
         [Header("Off-Screen Despawn")]
         [SerializeField] private float offScreenMargin = 0.15f;
@@ -33,6 +37,7 @@ namespace RescueRangers.Interactables
 
         private bool _damageWhileHeld;
         private bool _hasBeenThrown = false;
+        private float _throwTimestamp;
 
         public bool IsHeld { get; private set; }
 
@@ -52,25 +57,26 @@ namespace RescueRangers.Interactables
 
         private void Update()
         {
+            if ((IsHeld && _damageWhileHeld) || (!IsHeld && _hasBeenThrown))
+            {
+                CheckEnemyOverlap();
+            }
+
             if (IsHeld) return;
 
             transform.rotation = Quaternion.identity;
 
-            // ระบบทะลุ One-Way Platform แบบ 3D
             if (!_rb.isKinematic && _col != null)
             {
-                // ขยายกล่องสแกนให้ใหญ่กว่าตัวกล่องจริงนิดนึงเพื่อเช็คการชนล่วงหน้า
                 Collider[] oneWayHits = Physics.OverlapBox(transform.position, _col.bounds.extents * 1.2f, Quaternion.identity, oneWayPlatformMask);
                 foreach (var hit in oneWayHits)
                 {
-                    // ถ้ากล่องกำลังพุ่งขึ้น หรือ จุดศูนย์กลางกล่องยังอยู่ต่ำกว่าพื้นผิวด้านบนของ One-Way
                     if (_rb.linearVelocity.y > 0f || transform.position.y < hit.bounds.max.y - 0.2f)
                     {
-                        Physics.IgnoreCollision(_col, hit, true); // ทะลุได้
+                        Physics.IgnoreCollision(_col, hit, true);
                     }
                     else
                     {
-                        // ถ้ากำลังร่วงลงมาและอยู่สูงกว่าพื้นผิวแล้ว ให้กลับมาชนได้ เพื่อให้วางอยู่ข้างบนได้
                         Physics.IgnoreCollision(_col, hit, false);
                     }
                 }
@@ -82,9 +88,53 @@ namespace RescueRangers.Interactables
 
         private void FixedUpdate()
         {
-            if (!_rb.isKinematic && _rb.useGravity && _hasBeenThrown)
+            if (!_rb.isKinematic && _hasBeenThrown)
             {
-                _rb.AddForce(Vector3.down * extraGravity, ForceMode.Acceleration);
+                if (_rb.useGravity)
+                {
+                    _rb.AddForce(Vector3.down * extraGravity, ForceMode.Acceleration);
+                }
+
+                // เมื่อพ้นช่วงปล่อยของแรกๆ แล้ว หากกล่องหยุดนิ่งบนพื้นให้ปลดสถานะโยนทันที
+                if (Time.time - _throwTimestamp > 0.15f)
+                {
+                    float horizontalSpeed = Mathf.Abs(_rb.linearVelocity.x);
+                    float verticalSpeed = Mathf.Abs(_rb.linearVelocity.y);
+
+                    if (horizontalSpeed < minDamageSpeed && verticalSpeed < 0.5f)
+                    {
+                        _hasBeenThrown = false;
+                        _rb.linearVelocity = new Vector3(0f, _rb.linearVelocity.y, 0f);
+                    }
+                }
+            }
+        }
+
+        private bool IsMovingFastEnoughToDamage()
+        {
+            if (Time.time - _throwTimestamp <= 0.1f) return true;
+            return _rb != null && !_rb.isKinematic && _rb.linearVelocity.sqrMagnitude >= (minDamageSpeed * minDamageSpeed);
+        }
+
+        private void CheckEnemyOverlap()
+        {
+            if (_col == null) return;
+            if (!IsHeld && !IsMovingFastEnoughToDamage()) return;
+
+            LayerMask mask = enemyMask.value == 0 ? ~0 : enemyMask;
+            Collider[] hits = Physics.OverlapBox(
+                _col.bounds.center,
+                _col.bounds.extents * 1.05f,
+                Quaternion.identity,
+                mask,
+                QueryTriggerInteraction.Collide
+            );
+
+            foreach (var hit in hits)
+            {
+                if (hit == _col) continue;
+                HandleImpact(hit.gameObject);
+                if (!_hasBeenThrown && !IsHeld) break;
             }
         }
 
@@ -133,10 +183,31 @@ namespace RescueRangers.Interactables
             transform.localRotation = Quaternion.identity;
         }
 
+        public void PlaceOnGround(Vector3 position)
+        {
+            IsHeld = false;
+            _hasBeenThrown = false;
+            _holder = null;
+            _damageWhileHeld = false;
+
+            transform.SetParent(null);
+            transform.position = position;
+            transform.rotation = Quaternion.identity;
+
+            _col.isTrigger = false;
+            _rb.isKinematic = false;
+            _rb.useGravity = true;
+            _rb.linearVelocity = Vector3.zero;
+            _rb.constraints = RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotation;
+
+            Physics.SyncTransforms();
+        }
+
         public void Throw(Vector3 velocity, GameObject thrower, Vector3? releasePosition = null)
         {
             IsHeld = false;
             _hasBeenThrown = true;
+            _throwTimestamp = Time.time;
             _holder = null;
             _thrownBy = thrower;
 
@@ -174,31 +245,33 @@ namespace RescueRangers.Interactables
 
         private void OnCollisionEnter(Collision collision)
         {
+            if ((IsHeld && _damageWhileHeld) || (!IsHeld && _hasBeenThrown && IsMovingFastEnoughToDamage()))
+            {
+                HandleImpact(collision.gameObject);
+            }
+
             if (_hasBeenThrown && !_rb.isKinematic)
             {
                 if (collision.contacts.Length > 0 && collision.contacts[0].normal.y > 0.5f)
                 {
-                    _hasBeenThrown = false;
-                    _rb.linearVelocity = new Vector3(0, _rb.linearVelocity.y, 0);
-
-                    // เมื่อแตะพื้น One-Way ล็อคแกนให้แน่น เพื่อป้องกันบัคร่วงเวลากระโดดลงจาก One-Way
-                    if (((1 << collision.gameObject.layer) & oneWayPlatformMask) != 0)
+                    if (_rb.linearVelocity.y < -3.5f)
                     {
-                        _rb.isKinematic = true;
+                        _hasBeenThrown = false;
+                        _rb.linearVelocity = new Vector3(0, _rb.linearVelocity.y, 0);
+
+                        if (((1 << collision.gameObject.layer) & oneWayPlatformMask) != 0)
+                        {
+                            _rb.isKinematic = true;
+                        }
                     }
                 }
             }
-
-            if (IsHeld && !_damageWhileHeld) return;
-            if (!IsHeld && !_hasBeenThrown) return;
-
-            HandleImpact(collision.gameObject);
         }
 
         private void OnTriggerEnter(Collider other)
         {
             if (IsHeld && !_damageWhileHeld) return;
-            if (!IsHeld && !_hasBeenThrown) return;
+            if (!IsHeld && (!_hasBeenThrown || !IsMovingFastEnoughToDamage())) return;
 
             HandleImpact(other.gameObject);
         }
@@ -208,7 +281,26 @@ namespace RescueRangers.Interactables
             if (hitObject == _currentHolderOwner || hitObject == _thrownBy) return;
             if (hitObject.GetComponent<PlayerHealth>() != null || hitObject.GetComponentInParent<PlayerHealth>() != null) return;
 
-            if (hitObject.TryGetComponent(out IDamageable damageable))
+            IDamageable damageable = hitObject.GetComponentInParent<IDamageable>();
+            bool isEnemy = damageable != null || hitObject.CompareTag("Enemy");
+
+            if (!isEnemy) return;
+
+            if (IsHeld && _damageWhileHeld)
+            {
+                if (damageable != null)
+                {
+                    damageable.TakeDamage(damage);
+                }
+
+                if (_currentHolderOwner != null && _currentHolderOwner.TryGetComponent(out PlayerThrow playerThrow))
+                {
+                    playerThrow.PopPlayerOntopOfHeavyBox(this);
+                }
+                return;
+            }
+
+            if (damageable != null)
             {
                 damageable.TakeDamage(damage);
                 BreakBox();

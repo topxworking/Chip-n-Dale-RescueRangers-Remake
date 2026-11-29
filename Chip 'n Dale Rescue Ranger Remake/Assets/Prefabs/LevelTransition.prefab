@@ -67,7 +67,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a311b178089ee49a343a43af9b707a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RescueRangers.Level.LevelTransition
-  nextSceneName: Boss0Scene
+  nextSceneName: ZoneA
   fadeDuration: 1
   blackFadeImage: {fileID: 0}
 --- !u!1 &5708107201480240241

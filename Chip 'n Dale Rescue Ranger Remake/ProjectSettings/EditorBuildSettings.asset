@@ -15,8 +15,23 @@ EditorBuildSettings:
     path: Assets/Scenes/Zone0.unity
     guid: 2cfac96b94b2a7b469a2f6ed1539e65c
   - enabled: 1
+    path: Assets/Scenes/ZoneClear0.unity
+    guid: 8867a5526ae14a948804aa92948ed1bc
+  - enabled: 1
+    path: Assets/Scenes/Cutscene_02.unity
+    guid: bacec4a7d76a3104ea723f74c499c0b5
+  - enabled: 1
+    path: Assets/Scenes/MapScreen.unity
+    guid: 20c79e7e80650a544abda83478e290dc
+  - enabled: 1
+    path: Assets/Scenes/ZoneA.unity
+    guid: 85d17bf7bb81f0e4ab8fc3f6bb6df843
+  - enabled: 1
     path: Assets/Scenes/GameOver.unity
     guid: 68f13dc23a91fed4e9c1082118f08022
+  - enabled: 1
+    path: Assets/Scenes/ZoneClearA.unity
+    guid: b70e8afa3595b544eb929a69224326d0
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

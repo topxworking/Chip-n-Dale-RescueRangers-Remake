@@ -23,6 +23,10 @@ namespace RescueRangers.UI
 
         [Tooltip("ใครเป็นคนพูด? (ติ๊กถูก = ฝั่งซ้ายพูด/ป้ายชื่ออยู่ซ้าย, ไม่ติ๊ก = ฝั่งขวาพูด/ป้ายชื่ออยู่ขวา)")]
         public bool isSpeakingLeft = true;
+
+        [Header("เสียงเฉพาะตัวละคร (ไม่บังคับ)")]
+        [Tooltip("ใส่เสียงเฉพาะของตัวละครนี้ (หากเว้นว่างไว้ จะใช้เสียงเริ่มต้นของ CutsceneManager)")]
+        public AudioClip customTypingSound;
     }
 
     public class CutsceneManager : MonoBehaviour
@@ -40,6 +44,16 @@ namespace RescueRangers.UI
         [Header("UI References - Portraits (รูปภาพ)")]
         [SerializeField] private Image leftPortrait;
         [SerializeField] private Image rightPortrait;
+
+        [Header("Typing Audio (เสียงตอนข้อความกำลังเล่น)")]
+        [Tooltip("AudioSource สำหรับเล่นเสียงข้อความ (หากเว้นว่าง ระบบจะสร้างให้อัตโนมัติ)")]
+        [SerializeField] private AudioSource typingAudioSource;
+        [Tooltip("ไฟล์เสียงที่เล่นระหว่างข้อความกำลังพิมพ์")]
+        [SerializeField] private AudioClip typingSound;
+        [Range(0f, 1f)]
+        [SerializeField] private float typingVolume = 0.8f;
+        [Tooltip("ติ๊กถูก = เล่นเสียงวนต่อเนื่องแล้วหยุดเมื่อพิมพ์จบ | เอาออก = เล่นเสียงสั้นๆ ทีละตัวอักษร")]
+        [SerializeField] private bool loopTypingSound = true;
 
         [Header("Settings")]
         [SerializeField] private float typingSpeed = 0.05f;
@@ -60,15 +74,23 @@ namespace RescueRangers.UI
         private Coroutine _typingCoroutine;
         private IDisposable _anyButtonPressSubscription;
 
+        private void Awake()
+        {
+            if (typingAudioSource == null)
+            {
+                typingAudioSource = GetComponent<AudioSource>();
+                if (typingAudioSource == null)
+                {
+                    typingAudioSource = gameObject.AddComponent<AudioSource>();
+                }
+            }
+
+            typingAudioSource.playOnAwake = false;
+        }
+
         private void Start()
         {
-            if (fadeOverlay != null)
-            {
-                Color c = fadeOverlay.color;
-                c.a = 0f;
-                fadeOverlay.color = c;
-                fadeOverlay.gameObject.SetActive(false);
-            }
+            StartCoroutine(FadeInRoutine());
 
             if (dialogLines.Count > 0)
             {
@@ -88,23 +110,18 @@ namespace RescueRangers.UI
         private void OnDisable()
         {
             _anyButtonPressSubscription?.Dispose();
+            StopTypingSound();
         }
 
         private void OnAdvanceDialog()
         {
             if (_isFading) return;
 
-            if (fadeOverlay != null)
-            {
-                Color c = fadeOverlay.color;
-                c.a = 0f;
-                fadeOverlay.color = c;
-                fadeOverlay.gameObject.SetActive(false);
-            }
-
             if (_isTyping)
             {
                 if (_typingCoroutine != null) StopCoroutine(_typingCoroutine);
+                StopTypingSound();
+
                 dialogText.text = dialogLines[_currentLineIndex].message;
                 _isTyping = false;
             }
@@ -170,25 +187,52 @@ namespace RescueRangers.UI
             }
 
             if (_typingCoroutine != null) StopCoroutine(_typingCoroutine);
-            _typingCoroutine = StartCoroutine(TypeMessageRoutine(line.message));
+            StopTypingSound();
+
+            AudioClip clipToUse = line.customTypingSound != null ? line.customTypingSound : typingSound;
+            _typingCoroutine = StartCoroutine(TypeMessageRoutine(line.message, clipToUse));
         }
 
-        private IEnumerator TypeMessageRoutine(string message)
+        private IEnumerator TypeMessageRoutine(string message, AudioClip clip)
         {
             _isTyping = true;
             dialogText.text = "";
 
+            if (loopTypingSound && clip != null && typingAudioSource != null)
+            {
+                typingAudioSource.clip = clip;
+                typingAudioSource.volume = typingVolume;
+                typingAudioSource.loop = true;
+                typingAudioSource.Play();
+            }
+
             foreach (char letter in message.ToCharArray())
             {
                 dialogText.text += letter;
+
+                if (!loopTypingSound && clip != null && typingAudioSource != null && !char.IsWhiteSpace(letter))
+                {
+                    typingAudioSource.PlayOneShot(clip, typingVolume);
+                }
+
                 yield return new WaitForSeconds(typingSpeed);
             }
 
+            StopTypingSound();
             _isTyping = false;
+        }
+
+        private void StopTypingSound()
+        {
+            if (typingAudioSource != null && typingAudioSource.isPlaying)
+            {
+                typingAudioSource.Stop();
+            }
         }
 
         private void FinishCutscene()
         {
+            StopTypingSound();
 
             if (dialogBoxPanel != null) dialogBoxPanel.SetActive(false);
             if (leftNamePanel != null) leftNamePanel.SetActive(false);
@@ -197,6 +241,28 @@ namespace RescueRangers.UI
             if (rightPortrait != null) rightPortrait.enabled = false;
 
             StartCoroutine(FadeAndLoadRoutine());
+        }
+
+        private IEnumerator FadeInRoutine()
+        {
+            if (fadeOverlay != null)
+            {
+                fadeOverlay.gameObject.SetActive(true);
+                float elapsed = 0f;
+                Color startColor = fadeOverlay.color;
+                startColor.a = 1f;
+                fadeOverlay.color = startColor;
+
+                while (elapsed < fadeDuration)
+                {
+                    elapsed += Time.deltaTime;
+                    float a = 1f - Mathf.Clamp01(elapsed / fadeDuration);
+                    fadeOverlay.color = new Color(startColor.r, startColor.g, startColor.b, a);
+                    yield return null;
+                }
+
+                fadeOverlay.gameObject.SetActive(false);
+            }
         }
 
         private IEnumerator FadeAndLoadRoutine()

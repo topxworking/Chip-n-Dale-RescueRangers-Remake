@@ -16,6 +16,10 @@ namespace RescueRangers.Interactables
         [SerializeField] private bool isHeavy = false;
         public bool IsHeavy => isHeavy;
 
+        [Header("Collision Layers")]
+        [Tooltip("เลเยอร์ของศัตรู (เช่น Enemy) สำหรับตรวจจับการชนทำดาเมจ")]
+        [SerializeField] private LayerMask enemyMask;
+
         [Header("Off-Screen Despawn")]
         [SerializeField] private float offScreenMargin = 0.15f;
 
@@ -31,6 +35,7 @@ namespace RescueRangers.Interactables
         private bool _damageWhileHeld;
 
         private bool _hasBeenThrown = false;
+        private bool _isBroken = false;
 
         public bool IsHeld { get; private set; }
 
@@ -46,13 +51,41 @@ namespace RescueRangers.Interactables
             _rb.useGravity = false;
             _rb.constraints = RigidbodyConstraints.FreezeRotation;
 
-            if (throwTrailParticle != null ) throwTrailParticle.Stop();
+            if (throwTrailParticle != null) throwTrailParticle.Stop();
         }
 
         private void Update()
         {
+            if (_isBroken) return;
+
+            if ((IsHeld && _damageWhileHeld) || (!IsHeld && _hasBeenThrown))
+            {
+                CheckEnemyOverlap();
+            }
+
             if (!_hasBeenThrown || IsHeld) return;
             CheckOffScreen();
+        }
+
+        private void CheckEnemyOverlap()
+        {
+            if (_col == null || _isBroken) return;
+
+            LayerMask mask = enemyMask.value == 0 ? ~0 : enemyMask;
+            Collider[] hits = Physics.OverlapBox(
+                _col.bounds.center,
+                _col.bounds.extents * 1.05f,
+                Quaternion.identity,
+                mask,
+                QueryTriggerInteraction.Collide
+            );
+
+            foreach (var hit in hits)
+            {
+                if (hit == _col) continue;
+                HandleImpact(hit.gameObject);
+                if (_isBroken) break;
+            }
         }
 
         private void CheckOffScreen()
@@ -90,7 +123,6 @@ namespace RescueRangers.Interactables
             {
                 transform.SetParent(_holder);
                 transform.localPosition = Vector3.zero;
-
                 transform.localRotation = Quaternion.identity;
             }
 
@@ -144,11 +176,12 @@ namespace RescueRangers.Interactables
 
         private void HandleImpact(GameObject hitObject)
         {
+            if (_isBroken) return;
             if (hitObject == _currentHolderOwner || hitObject == _thrownBy) return;
-
             if (hitObject.GetComponent<PlayerHealth>() != null || hitObject.GetComponentInParent<PlayerHealth>() != null) return;
 
-            if (hitObject.TryGetComponent(out IDamageable damageable))
+            IDamageable damageable = hitObject.GetComponentInParent<IDamageable>();
+            if (damageable != null)
             {
                 damageable.TakeDamage(damage);
                 BreakBox();
@@ -157,17 +190,20 @@ namespace RescueRangers.Interactables
 
         private void BreakBox()
         {
+            if (_isBroken) return;
+            _isBroken = true;
+
             if (breakEffectPrefab != null)
                 Instantiate(breakEffectPrefab, transform.position, Quaternion.identity);
 
             if (throwTrailParticle != null)
             {
                 throwTrailParticle.Stop();
-
                 throwTrailParticle.transform.SetParent(null);
-
                 Destroy(throwTrailParticle.gameObject, 2f);
             }
+
+            GetComponent<ItemContainer>()?.DropItem();
 
             if (destroyOnBreak) Destroy(gameObject);
         }

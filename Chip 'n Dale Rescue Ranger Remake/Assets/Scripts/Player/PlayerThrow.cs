@@ -15,6 +15,12 @@ namespace RescueRangers.Player
 
         [Header("Throw Settings")]
         [SerializeField] private Transform throwPoint;
+        [Tooltip("จุดปล่อยของตอนหมอบโยน (หากใส่ไว้ ระบบจะใช้ตำแหน่งนี้เป็นหลัก)")]
+        [SerializeField] private Transform crouchThrowPoint;
+        [Tooltip("เลเยอร์ของพื้น (เช่น Ground) สำหรับวัดระดับพื้นจริงตอนหมอบโยน")]
+        [SerializeField] private LayerMask groundMask;
+        [Tooltip("ปรับระดับความสูงตอนหมอบโยน (0 = ชิดพื้นพอดี, ค่าติดลบ = กดต่ำลงอีก)")]
+        [SerializeField] private float crouchThrowYOffset = 0.02f;
         [SerializeField] private float throwSpeed = 14f;
         [Range(0.1f, 1f)]
         [SerializeField] private float upInputThreshold = 0.5f;
@@ -28,6 +34,7 @@ namespace RescueRangers.Player
         [SerializeField] private float heavyJumpHeight = 2f;
 
         private PlayerController _player;
+        private CharacterController _characterController;
 
         private ThrowableBox _heldBox;
         private HeavyThrowableBox _heldHeavyBox;
@@ -43,6 +50,7 @@ namespace RescueRangers.Player
         private void Awake()
         {
             _player = GetComponent<PlayerController>();
+            _characterController = GetComponent<CharacterController>();
             _originalLayer = gameObject.layer;
             _hiddenLayer = LayerMask.NameToLayer(hiddenLayerName);
 
@@ -214,11 +222,16 @@ namespace RescueRangers.Player
                 return;
             }
 
+            bool isCrouchThrow = _player.IsCrouching;
+
             if (_isHidingUnderBox) ExitBoxHide();
 
             Vector2 moveInput = _player.MoveInput;
-            Vector3 throwDir = moveInput.y >= upInputThreshold ? Vector3.up : _player.FacingDirection;
-            Vector3? releasePos = throwPoint != null ? throwPoint.position : (Vector3?)null;
+            Vector3 throwDir = (!isCrouchThrow && moveInput.y >= upInputThreshold)
+                ? Vector3.up
+                : _player.FacingDirection;
+
+            Vector3? releasePos = GetReleasePosition(isCrouchThrow);
 
             if (_heldBox != null) _heldBox.Throw(throwDir * throwSpeed, gameObject, releasePos);
             if (_heldHeavyBox != null) _heldHeavyBox.Throw(throwDir * throwSpeed, gameObject, releasePos);
@@ -238,6 +251,89 @@ namespace RescueRangers.Player
             {
                 RescueRangers.Audio.AudioManager.Instance.PlayThrow();
             }
+        }
+
+        private Vector3? GetReleasePosition(bool isCrouchThrow)
+        {
+            if (!isCrouchThrow)
+            {
+                return throwPoint != null ? throwPoint.position : (Vector3?)null;
+            }
+
+            if (crouchThrowPoint != null)
+            {
+                return crouchThrowPoint.position;
+            }
+
+            float groundY = transform.position.y;
+            LayerMask mask = groundMask.value == 0 ? ~0 : groundMask;
+            Vector3 rayOrigin = transform.position + Vector3.up * 0.5f;
+
+            if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, 2.5f, mask, QueryTriggerInteraction.Ignore))
+            {
+                groundY = hit.point.y;
+            }
+            else if (_characterController != null)
+            {
+                groundY = _characterController.bounds.min.y;
+            }
+
+            float itemHalfHeight = GetHeldItemHalfHeight();
+            float forwardOffset = throwPoint != null ? Mathf.Abs(throwPoint.localPosition.x) : 0.6f;
+            float facingSign = Mathf.Sign(_player.FacingDirection.x);
+            if (facingSign == 0f) facingSign = 1f;
+
+            return new Vector3(
+                transform.position.x + (facingSign * forwardOffset),
+                groundY + itemHalfHeight + crouchThrowYOffset,
+                transform.position.z
+            );
+        }
+
+        private float GetHeldItemHalfHeight()
+        {
+            Component heldComp = (Component)_heldBox ?? (Component)_heldHeavyBox ?? _heldBall;
+            if (heldComp != null && heldComp.TryGetComponent(out Collider col))
+            {
+                return col.bounds.extents.y;
+            }
+            return 0.35f;
+        }
+
+        public void PopPlayerOntopOfHeavyBox(HeavyThrowableBox heavyBox)
+        {
+            if (heavyBox == null) return;
+
+            Vector3 boxWorldPos = heavyBox.transform.position;
+
+            if (_isHidingUnderBox) ExitBoxHide();
+
+            heavyBox.PlaceOnGround(boxWorldPos);
+
+            _heldHeavyBox = null;
+            _isHolding = false;
+            _player.SetHoldingState(false);
+            RestorePlayerState();
+
+            if (TryGetComponent(out PlayerHealth health))
+            {
+                health.GrantInvincibility(0.6f);
+            }
+
+            float boxTopY = boxWorldPos.y + 0.5f;
+            if (heavyBox.TryGetComponent(out Collider boxCol))
+            {
+                boxTopY = boxCol.bounds.max.y;
+            }
+
+            float playerBottomOffset = 0f;
+            if (TryGetComponent(out CharacterController cc))
+            {
+                playerBottomOffset = (cc.height * 0.5f) - cc.center.y;
+            }
+
+            Vector3 standOnBoxPos = new Vector3(boxWorldPos.x, boxTopY + playerBottomOffset + 0.05f, transform.position.z);
+            _player.TeleportToPosition(standOnBoxPos);
         }
 
         private void ApplyHeavyPenalties()

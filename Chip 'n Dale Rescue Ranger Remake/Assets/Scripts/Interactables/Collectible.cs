@@ -4,7 +4,14 @@ using RescueRangers.Player;
 
 namespace RescueRangers.Interactables
 {
-    public enum CollectibleType { Star, Flower }
+    public enum CollectibleType
+    {
+        None,
+        Star,
+        Flower,
+        Acorn,
+        ExtraLifeStar
+    }
 
     [RequireComponent(typeof(Collider))]
     public class Collectible : MonoBehaviour
@@ -43,23 +50,41 @@ namespace RescueRangers.Interactables
                 PlayerHealth health = other.GetComponentInParent<PlayerHealth>();
                 if (health != null && health.IsDead) return;
 
-                if (itemType == CollectibleType.Star)
-                    PlayerHealth.GlobalStars += amount;
-                else if (itemType == CollectibleType.Flower)
-                    PlayerHealth.GlobalFlowers += amount;
-
-                if (UIManager.Instance != null)
+                switch (itemType)
                 {
-                    if (itemType == CollectibleType.Star)
-                        UIManager.Instance.AddStar(amount);
-                    else if (itemType == CollectibleType.Flower)
-                        UIManager.Instance.AddFlower(amount);
+                    case CollectibleType.None:
+                        break;
+
+                    case CollectibleType.Star:
+                        PlayerHealth.GlobalStars += amount;
+                        if (UIManager.Instance != null) UIManager.Instance.AddStar(amount);
+                        break;
+
+                    case CollectibleType.Flower:
+                        PlayerHealth.GlobalFlowers += amount;
+                        if (UIManager.Instance != null) UIManager.Instance.AddFlower(amount);
+                        break;
+
+                    case CollectibleType.Acorn:
+                        if (health != null) health.Heal(amount);
+                        break;
+
+                    case CollectibleType.ExtraLifeStar:
+                        if (health != null) health.AddLife(amount);
+                        break;
                 }
 
                 if (collectEffectPrefab != null)
                     Instantiate(collectEffectPrefab, transform.position, Quaternion.identity);
 
-                RescueRangers.Audio.AudioManager.Instance.PlayCollect();
+                if (itemType != CollectibleType.None && RescueRangers.Audio.AudioManager.Instance != null)
+                {
+                    if (itemType == CollectibleType.Acorn || itemType == CollectibleType.ExtraLifeStar)
+                        RescueRangers.Audio.AudioManager.Instance.PlayCollect();
+                    else
+                        RescueRangers.Audio.AudioManager.Instance.PlayCollect();
+                }
+
                 Destroy(gameObject);
             }
         }

@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 4683522467864113331}
   - component: {fileID: 1362134431930443184}
   - component: {fileID: 4502045301043562829}
-  m_Layer: 0
+  m_Layer: 16
   m_Name: PickupSparkleEffect
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4837,7 +4837,7 @@ ParticleSystemRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 4
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: 79c274de79caa3146aa8e3b2959d06e1, type: 2}

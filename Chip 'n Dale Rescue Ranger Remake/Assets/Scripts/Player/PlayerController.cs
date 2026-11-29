@@ -22,6 +22,7 @@ namespace RescueRangers.Player
         [Header("Jump / Gravity")]
         [SerializeField] private float gravity = -50f;
         public float jumpHeight = 4f;
+        public float SpeedMultiplier { get; set; } = 1f;
         [SerializeField] private float coyoteTime = 0.12f;
         [SerializeField] private float jumpBufferTime = 0.12f;
         [Range(0f, 1f)]
@@ -56,6 +57,15 @@ namespace RescueRangers.Player
 
         [Header("Effects")]
         [SerializeField] private ParticleSystem runParticleSystem;
+        [SerializeField] private GameObject landingDustPrefab;
+        [SerializeField] private float landingDustYOffset = -0.15f;
+
+        [Header("Juice / Game Feel")]
+        [SerializeField] private Vector3 squashScale = new Vector3(1.3f, 0.7f, 1f);
+        [SerializeField] private Vector3 stretchScale = new Vector3(0.8f, 1.2f, 1f);
+        [SerializeField] private float squashStretchDuration = 0.15f;
+        private Coroutine _squashStretchCoroutine;
+        private Vector3 _originalScale = Vector3.one;
 
         private CharacterController _controller;
         private PlayerControls _controls;
@@ -72,6 +82,8 @@ namespace RescueRangers.Player
         private float _jumpTimer;
         private bool _jumpWasCut;
 
+        private float _dropThroughTimer;
+
         private bool _isCrouching;
         private float _standingHeight;
         private Vector3 _standingCenter;
@@ -80,6 +92,8 @@ namespace RescueRangers.Player
         private float _knockbackTimer;
 
         private bool _isHolding;
+        private bool _isDead;
+        private Renderer[] _playerRenderers;
 
         private readonly HashSet<Collider> _ignoredFromBelow = new HashSet<Collider>();
         private readonly List<Collider> _toRestore = new List<Collider>();
@@ -99,9 +113,15 @@ namespace RescueRangers.Player
             _controls ??= new PlayerControls();
 
             if (modelRoot == null) modelRoot = transform;
+            _originalScale = modelRoot.localScale;
 
             _standingHeight = _controller.height;
             _standingCenter = _controller.center;
+
+            if (modelRoot != null)
+            {
+                _playerRenderers = modelRoot.GetComponentsInChildren<Renderer>(true);
+            }
         }
 
         private void OnEnable()
@@ -124,7 +144,7 @@ namespace RescueRangers.Player
 
         private void OnJump(InputAction.CallbackContext ctx)
         {
-            if (_isKnockedBack) return;
+            if (!CanMove || _isKnockedBack) return;
 
             if (_isCrouching && canDropThrough)
                 TryDropThroughPlatform();
@@ -132,12 +152,53 @@ namespace RescueRangers.Player
                 _jumpBufferTimer = jumpBufferTime;
         }
 
+        private void PlaySquashStretch(Vector3 targetScale)
+        {
+            if (modelRoot == null || modelRoot == transform || _isCrouching) return;
+            if (_squashStretchCoroutine != null) StopCoroutine(_squashStretchCoroutine);
+            _squashStretchCoroutine = StartCoroutine(SquashStretchRoutine(targetScale));
+        }
+
+        private IEnumerator SquashStretchRoutine(Vector3 targetScale)
+        {
+            float elapsed = 0f;
+            Vector3 startScale = modelRoot.localScale;
+            float halfDuration = squashStretchDuration / 2f;
+
+            while (elapsed < halfDuration)
+            {
+                elapsed += Time.deltaTime;
+                modelRoot.localScale = Vector3.Lerp(startScale, targetScale, elapsed / halfDuration);
+                yield return null;
+            }
+
+            elapsed = 0f;
+            startScale = modelRoot.localScale;
+
+            while (elapsed < halfDuration)
+            {
+                elapsed += Time.deltaTime;
+                modelRoot.localScale = Vector3.Lerp(startScale, _originalScale, elapsed / halfDuration);
+                yield return null;
+            }
+
+            modelRoot.localScale = _originalScale;
+        }
+
         private void TryDropThroughPlatform()
         {
             Vector3 checkOrigin = transform.position + Vector3.down * (_controller.height * 0.5f);
             Collider[] hits = Physics.OverlapSphere(checkOrigin, dropThroughRadius, oneWayPlatformMask, QueryTriggerInteraction.Ignore);
 
-            if (hits.Length == 0) return;
+            if (hits.Length == 0)
+            {
+                _jumpBufferTimer = jumpBufferTime;
+                return;
+            }
+
+            _isCrouching = false;
+            UpdateModelVisibility();
+            _dropThroughTimer = dropThroughDuration;
 
             foreach (var platformCollider in hits)
                 StartCoroutine(TemporarilyIgnoreCollision(platformCollider));
@@ -146,11 +207,13 @@ namespace RescueRangers.Player
         private IEnumerator TemporarilyIgnoreCollision(Collider platformCollider)
         {
             _dropThroughActive.Add(platformCollider);
-            platformCollider.enabled = false;
+            Physics.IgnoreCollision(_controller, platformCollider, true);
+
             yield return new WaitForSeconds(dropThroughDuration);
 
             if (platformCollider != null)
-                platformCollider.enabled = true;
+                Physics.IgnoreCollision(_controller, platformCollider, false);
+
             _dropThroughActive.Remove(platformCollider);
         }
 
@@ -205,7 +268,32 @@ namespace RescueRangers.Player
 
         private void Update()
         {
+            if (RescueRangers.UI.PauseManager.IsPaused)
+            {
+                _jumpInProgress = false;
+                _jumpBufferTimer = 0f;
+                return;
+            }
+
+            if (_dropThroughTimer > 0f) _dropThroughTimer -= Time.deltaTime;
+
             GroundCheck();
+
+            if (_isDead)
+            {
+                HandleSideScrollMovement();
+                HandleGravityAndJump();
+                HandleEffects();
+
+                if (animator != null)
+                {
+                    animator.SetFloat("Speed", 0f);
+                    animator.SetBool("IsGrounded", _isGrounded);
+                    animator.SetBool("IsCrouching", false);
+                    animator.SetBool("IsHolding", false);
+                }
+                return;
+            }
 
             if (_isKnockedBack)
             {
@@ -229,10 +317,9 @@ namespace RescueRangers.Player
 
             if (animator != null)
             {
-                animator.SetFloat("Speed", _isCrouching || _isKnockedBack ? 0f : Mathf.Abs(_moveInput.x));
+                animator.SetFloat("Speed", _isCrouching || _isKnockedBack || !CanMove ? 0f : Mathf.Abs(_moveInput.x));
                 animator.SetBool("IsGrounded", _isGrounded);
                 animator.SetBool("IsCrouching", _isCrouching);
-
                 animator.SetBool("IsHolding", _isHolding);
             }
         }
@@ -267,6 +354,9 @@ namespace RescueRangers.Player
 
             if (_isCrouching)
             {
+                if (_squashStretchCoroutine != null) StopCoroutine(_squashStretchCoroutine);
+                if (modelRoot != null && modelRoot != transform) modelRoot.localScale = _originalScale;
+
                 _controller.height = _standingHeight * crouchHeightRatio;
                 _controller.center = new Vector3(_standingCenter.x,
                     _standingCenter.y - (_standingHeight - _controller.height) * 0.5f, _standingCenter.z);
@@ -276,6 +366,8 @@ namespace RescueRangers.Player
                 _controller.height = _standingHeight;
                 _controller.center = _standingCenter;
             }
+
+            UpdateModelVisibility();
         }
 
         private void GroundCheck()
@@ -286,19 +378,43 @@ namespace RescueRangers.Player
                 _groundMaskWarningShown = true;
             }
 
-            Vector3 origin = transform.position + Vector3.up * (_controller.radius + 0.05f);
-            bool sphereHit = Physics.SphereCast(origin, _controller.radius * 0.95f, Vector3.down,
-                out _, _controller.radius + groundCheckDistance, effectiveMask, QueryTriggerInteraction.Ignore);
+            Vector3 bottomCenter = new Vector3(_controller.bounds.center.x, _controller.bounds.min.y, transform.position.z);
+            Vector3 origin = bottomCenter + Vector3.up * (_controller.radius + 0.02f);
+
+            bool sphereHit = false;
+            if (_velocity.y <= 0f)
+            {
+                sphereHit = Physics.SphereCast(origin, _controller.radius * 0.95f, Vector3.down,
+                    out _, groundCheckDistance + 0.05f, effectiveMask, QueryTriggerInteraction.Ignore);
+            }
 
             bool wasGrounded = _isGrounded;
 
-            _isGrounded = sphereHit || _controller.isGrounded;
+            if (_jumpInProgress || _dropThroughTimer > 0f)
+            {
+                _isGrounded = false;
+            }
+            else
+            {
+                _isGrounded = sphereHit || _controller.isGrounded;
+            }
 
             if (_isGrounded && !wasGrounded)
             {
                 if (_hasJumped && RescueRangers.Audio.AudioManager.Instance != null)
                 {
                     RescueRangers.Audio.AudioManager.Instance.PlayJump();
+                }
+
+                if (landingDustPrefab != null && (_hasJumped || _velocity.y < -2.5f))
+                {
+                    Vector3 dustPos = bottomCenter + (Vector3.up * landingDustYOffset);
+                    Instantiate(landingDustPrefab, dustPos, Quaternion.identity);
+                }
+
+                if (!_isCrouching)
+                {
+                    PlaySquashStretch(squashScale);
                 }
 
                 _hasJumped = false;
@@ -321,6 +437,8 @@ namespace RescueRangers.Player
 
         private void HandleFacing()
         {
+            if (!CanMove) return;
+
             if (Mathf.Abs(_moveInput.x) > 0.05f)
                 _facingRight = _moveInput.x > 0f;
 
@@ -342,7 +460,7 @@ namespace RescueRangers.Player
             }
 
             float control = _isGrounded ? 1f : airControlMultiplier;
-            float horizontal = _isCrouching ? 0f : _moveInput.x * runSpeed * control;
+            float horizontal = _isCrouching ? 0f : _moveInput.x * runSpeed * SpeedMultiplier * control;
 
             Vector3 normalMove = new Vector3(horizontal, _velocity.y, 0f);
             _controller.Move(normalMove * Time.deltaTime);
@@ -381,7 +499,7 @@ namespace RescueRangers.Player
 
             _jumpBufferTimer -= Time.deltaTime;
 
-            bool canJumpNow = _coyoteTimer > 0f && !_isCrouching;
+            bool canJumpNow = _coyoteTimer > 0f && !_isCrouching && !_jumpInProgress;
             bool wantsToJump = _jumpBufferTimer > 0f;
 
             if (wantsToJump && canJumpNow)
@@ -435,6 +553,8 @@ namespace RescueRangers.Player
             _isCrouching = false;
             _hasJumped = false;
 
+            UpdateModelVisibility();
+
             _controller.height = _standingHeight;
             _controller.center = _standingCenter;
         }
@@ -442,6 +562,32 @@ namespace RescueRangers.Player
         public void SetHoldingState(bool isHolding)
         {
             _isHolding = isHolding;
+            UpdateModelVisibility();
+        }
+
+        public void TeleportToPosition(Vector3 targetPosition)
+        {
+            if (_controller != null) _controller.enabled = false;
+
+            transform.position = targetPosition;
+            _velocity = Vector3.zero;
+            _jumpInProgress = false;
+            Physics.SyncTransforms();
+
+            if (_controller != null) _controller.enabled = true;
+        }
+
+        private void UpdateModelVisibility()
+        {
+            if (_playerRenderers == null) return;
+
+            bool shouldHidePlayer = _isHolding && _isCrouching;
+
+            foreach (var r in _playerRenderers)
+            {
+                if (r == null || r is ParticleSystemRenderer) continue;
+                r.enabled = !shouldHidePlayer;
+            }
         }
 
         public void TriggerPickUpAnimation()
@@ -452,6 +598,47 @@ namespace RescueRangers.Player
         public void TriggerThrowAnimation()
         {
             if (animator != null) animator.SetTrigger("Throw");
+        }
+
+        public void TriggerDeathAnimation(string paramName = "Die")
+        {
+            PrepareForDeathFall();
+
+            if (animator == null || string.IsNullOrEmpty(paramName)) return;
+
+            animator.SetFloat("Speed", 0f);
+            animator.SetBool("IsGrounded", true);
+            animator.SetBool("IsCrouching", false);
+
+            foreach (var param in animator.parameters)
+            {
+                if (param.name != paramName) continue;
+
+                if (param.type == AnimatorControllerParameterType.Trigger)
+                    animator.SetTrigger(paramName);
+                else if (param.type == AnimatorControllerParameterType.Bool)
+                    animator.SetBool(paramName, true);
+                break;
+            }
+        }
+
+        public void PrepareForDeathFall()
+        {
+            _isDead = true;
+            _isCrouching = false;
+            _isKnockedBack = false;
+            _jumpInProgress = false;
+            CanMove = false;
+            _moveInput = Vector2.zero;
+
+            if (_velocity.y > 0f)
+            {
+                _velocity.y = 0f;
+            }
+
+            _controller.height = _standingHeight;
+            _controller.center = _standingCenter;
+            UpdateModelVisibility();
         }
 
         public PlayerControls Controls => _controls ??= new PlayerControls();
